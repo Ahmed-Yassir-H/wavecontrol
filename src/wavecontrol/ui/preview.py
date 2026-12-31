@@ -14,7 +14,7 @@ COLOURS = {"right": QColor("#3DDBD9"), "left": QColor("#FFB000")}
 class Preview(QWidget):
     def __init__(self) -> None:
         super().__init__()
-        self.setMinimumSize(480, 360)
+        self.setMinimumSize(320, 200)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.setAccessibleName("Live camera preview")
         self.message = "Camera off"

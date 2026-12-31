@@ -9,7 +9,6 @@ from PySide6.QtWidgets import (
     QLabel,
     QMainWindow,
     QProgressBar,
-    QPushButton,
     QVBoxLayout,
     QWidget,
 )
@@ -20,7 +19,8 @@ from wavecontrol.desktop import ActionRunner
 from wavecontrol.engine import Engine, Result, SpeedMeter, State
 from wavecontrol.gestures import Gesture
 from wavecontrol.ui.preview import Preview
-from wavecontrol.ui.words import GESTURES, MODES, STATUS
+from wavecontrol.ui.theme import BUTTON_HEIGHT, GREY, RED, button, fit_to_screen
+from wavecontrol.ui.words import MODES, STATUS, gesture_name
 
 PRIVACY = "Pictures stay in memory. Nothing is saved or sent."
 DARK = "It is quite dark. Turn on a light, or face a window, so your hand is easier to see."
@@ -32,6 +32,7 @@ SHOW_SWIPE_FOR = 50
 
 class MainWindow(QMainWindow):
     closed = Signal()
+    mode_chosen = Signal()
 
     def __init__(
         self, engine: Engine, action_log: ActionLog, runner: ActionRunner | None = None
@@ -46,8 +47,8 @@ class MainWindow(QMainWindow):
         self._shown_state: State | None = None
         self._shown_mode: Mode | None = None
         self._keep_swipe = 0
+        self._custom_names: dict[str, str] = {}
         self.setWindowTitle("WaveControl")
-        self.resize(760, 720)
 
         self.camera_status = QLabel()
         self.camera_status.setAccessibleName("Camera status")
@@ -57,8 +58,8 @@ class MainWindow(QMainWindow):
             self.mode.addItem(name, mode)
         self.mode.setCurrentIndex(self.mode.findData(engine.controller.mode))
         self.mode.currentIndexChanged.connect(self._change_mode)
-        self.button = QPushButton()
-        self.button.setMinimumHeight(36)
+        self.mode.setMinimumHeight(BUTTON_HEIGHT)
+        self.button = button("")
         self.button.clicked.connect(self._switch_camera)
         self.preview = Preview()
 
@@ -77,9 +78,11 @@ class MainWindow(QMainWindow):
         self.practice.setChecked(runner is None or runner.practice)
         self.practice.setEnabled(runner is not None)
         self.practice.toggled.connect(self._change_practice)
-        self.background = QPushButton("Keep running in background")
+        self.settings = button("Settings")
+        self.try_gestures = button("Practise")
+        self.try_gestures.setToolTip("Try your gestures. Nothing on your computer changes.")
+        self.background = button("Keep running in background")
         self.background.setToolTip("Hides this window. The status stays on your screen.")
-        self.background.setMinimumHeight(36)
         self.shortcut = QLabel()
         self.details = QLabel(PRIVACY)
         self.details.setWordWrap(True)
@@ -100,20 +103,27 @@ class MainWindow(QMainWindow):
         layout.addWidget(self.last_actions)
         layout.addWidget(self.details)
         bottom = QHBoxLayout()
-        bottom.addWidget(self.practice)
+        bottom.addWidget(self.settings)
+        bottom.addWidget(self.try_gestures)
         bottom.addStretch()
         bottom.addWidget(self.background)
+        layout.addWidget(self.practice)
         layout.addLayout(bottom)
         layout.addWidget(self.shortcut)
         page = QWidget()
         page.setLayout(layout)
         self.setCentralWidget(page)
 
+        fit_to_screen(self, 760, 720)
+
         # The window asks for the newest result. A slow window can never build up a queue.
         self._timer = QTimer(self)
         self._timer.timeout.connect(self.refresh)
         self._timer.start(15)
         self.refresh()
+
+    def show_custom_names(self, names: dict[str, str]) -> None:
+        self._custom_names = names
 
     def _switch_camera(self) -> None:
         self._engine.switch()
@@ -122,6 +132,7 @@ class MainWindow(QMainWindow):
     def _change_mode(self) -> None:
         self._engine.set_mode(Mode(self.mode.currentData()))
         self.refresh()
+        self.mode_chosen.emit()
 
     def _change_practice(self, practice: bool) -> None:
         if self._runner:
@@ -157,7 +168,7 @@ class MainWindow(QMainWindow):
         self.mode.setCurrentIndex(self.mode.findData(mode))
         self.mode.blockSignals(False)
         self.camera_status.setText(STATUS[state])
-        colour = "#2E3338" if state is State.OFF else "#B42318"
+        colour = GREY if state is State.OFF else RED
         self.camera_status.setStyleSheet(f"{STATUS_STYLE} background: {colour};")
         self.button.setText("Turn camera on" if state is State.OFF else "Turn camera off")
         self.button.setEnabled(
@@ -178,9 +189,10 @@ class MainWindow(QMainWindow):
         if status.gesture is None:
             text = "No gesture"
         elif is_swipe:
-            text = GESTURES[status.gesture]
+            text = gesture_name(status.gesture, self._custom_names)
         else:
-            text = f"{GESTURES[status.gesture]}, {status.confidence:.0%} sure"
+            name = gesture_name(status.gesture, self._custom_names)
+            text = f"{name}, {status.confidence:.0%} sure"
         if not status.enabled:
             text = f"Gestures are off. Hold a fist to turn them on.  {text}"
         self.gesture.setText(text)

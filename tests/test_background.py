@@ -8,8 +8,9 @@ from wavecontrol.actions import Action, ActionLog, Command
 from wavecontrol.control import Controller, Mode
 from wavecontrol.engine import Engine, State
 from wavecontrol.tracking import Hand
-from wavecontrol.ui.background import GREY, RED, Background
+from wavecontrol.ui.background import Background
 from wavecontrol.ui.main_window import MainWindow
+from wavecontrol.ui.theme import GREY, RED
 from wavecontrol.ui.words import status_line
 
 

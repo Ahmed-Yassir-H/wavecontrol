@@ -18,9 +18,9 @@ from PySide6.QtWidgets import QLabel, QMenu, QSystemTrayIcon, QWidget
 from wavecontrol.actions import ActionLog
 from wavecontrol.control import Mode
 from wavecontrol.engine import Engine, Result, SpeedMeter, State
+from wavecontrol.ui.theme import AMBER, GREY, RED
 from wavecontrol.ui.words import MODES, status_line
 
-RED, GREY, AMBER = "#B42318", "#2E3338", "#8A5A00"
 # These windows are above all others, never take the keyboard, and let clicks through.
 FLOATING = (
     Qt.WindowType.FramelessWindowHint
@@ -123,6 +123,7 @@ def make_icon(colour: str) -> QIcon:
 class Background(QObject):
     open_window = Signal()
     quit_app = Signal()
+    mode_chosen = Signal()
 
     def __init__(self, engine: Engine, action_log: ActionLog) -> None:
         super().__init__()
@@ -148,7 +149,7 @@ class Background(QObject):
         for mode, name in MODES.items():
             choice = QAction(f"Mode: {name}", group)
             choice.setCheckable(True)
-            choice.triggered.connect(lambda _=False, mode=mode: self._engine.set_mode(mode))
+            choice.triggered.connect(lambda _=False, mode=mode: self._choose_mode(mode))
             self.menu.addAction(choice)
             self.modes[mode] = choice
         self.menu.addSeparator()
@@ -164,6 +165,10 @@ class Background(QObject):
         action.triggered.connect(lambda _=False: when_chosen())  # type: ignore[operator]
         self.menu.addAction(action)
         return action
+
+    def _choose_mode(self, mode: Mode) -> None:
+        self._engine.set_mode(mode)
+        self.mode_chosen.emit()
 
     def _tray_clicked(self, reason: QSystemTrayIcon.ActivationReason) -> None:
         if reason is QSystemTrayIcon.ActivationReason.Trigger:
