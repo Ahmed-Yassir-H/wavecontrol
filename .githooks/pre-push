@@ -1,0 +1,8 @@
+#!/bin/sh
+# Stops a push if the Git history holds a secret or personal data.
+if ! command -v gitleaks >/dev/null 2>&1; then
+  echo "Push stopped: gitleaks is not installed, so secrets cannot be checked."
+  exit 1
+fi
+gitleaks git --redact --no-banner . || exit 1
+exec uv run --no-sync python scripts/check_private.py
