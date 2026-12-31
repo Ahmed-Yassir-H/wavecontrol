@@ -9,7 +9,7 @@ from wavecontrol.actions import Action, ActionPerformer, Command
 from wavecontrol.gestures import SHAPES, Gesture, Reading, distance
 from wavecontrol.main_hand import MainHand
 from wavecontrol.smoothing import Smooth, SteadyPointer
-from wavecontrol.swipes import SWIPE_DISTANCE, Swipe, SwipeDetector
+from wavecontrol.swipes import Swipe, SwipeDetector, SwipeRules
 from wavecontrol.tracking import Hand
 
 
@@ -60,7 +60,7 @@ class Limits:
     palm_after_swipe: float = 4.0
     # Shortest time between any two different actions.
     between_actions: float = 0.5
-    swipe_distance: float = SWIPE_DISTANCE
+    swipes: SwipeRules = SwipeRules()  # noqa: RUF009 - it cannot be changed
     # Volume change for moving the hand by one palm, and the fastest change per second.
     volume_per_palm: float = 0.2
     volume_per_second: float = 0.5
@@ -171,7 +171,7 @@ class Controller:
         self._mode_in_use = mode
         self._enabled = True
         self._main_hand = MainHand()
-        self._swipes = SwipeDetector(self._limits.swipe_distance)
+        self._swipes = SwipeDetector(self._limits.swipes)
         self._holds = {
             Gesture.OPEN_PALM: Hold(self._limits.palm_hold, PALM_DRIFT),
             Gesture.FIST: Hold(self._limits.fist_hold, FIST_DRIFT),

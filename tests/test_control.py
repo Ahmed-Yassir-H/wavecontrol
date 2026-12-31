@@ -6,6 +6,7 @@ from made_up_hands import Shape, Stage, make_hand
 from wavecontrol.actions import Action
 from wavecontrol.control import Limits, Mode
 from wavecontrol.gestures import Gesture
+from wavecontrol.swipes import SwipeRules
 
 FRAME_RATES = [10, 15, 30, 60]
 
@@ -330,7 +331,7 @@ def test_hold_time_can_be_changed(palm_hold: float, count: int) -> None:
 
 @pytest.mark.parametrize(("distance", "count"), [(0.8, 1), (4.0, 0)])
 def test_swipe_distance_can_be_changed(distance: float, count: int) -> None:
-    stage = Stage(limits=Limits(swipe_distance=distance))
+    stage = Stage(limits=Limits(swipes=SwipeRules(distance=distance)))
     stage.swipe(0.35, 0.65)
     assert len(stage.fired) == count
 

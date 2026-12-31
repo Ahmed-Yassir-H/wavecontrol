@@ -14,24 +14,30 @@ from itertools import pairwise
 
 from wavecontrol.gestures import Gesture, Reading
 
-# Speeds are in palm sizes per second and distances in palm sizes.
-RESTING_BELOW = 1.2
-REST_SECONDS = 0.1
-REST_AFTER_TURNING = 0.2  # At 0.15, real and made-up waves started to count as swipes.
-TURNED_WITHIN = 1.0  # Seconds before the swipe.
-TURNED_DISTANCE = 0.5
-DISTANCE_AFTER_TURNING = 1.6  # Times the normal distance.
-WAVING_WITHIN = 1.15  # Two turns within this many seconds are a wave.
-WAVING_DISTANCE = 0.4
-SWIPE_WITHIN = 0.9  # Seconds from the end of the rest.
-SWIPE_DISTANCE = 1.0
-SWIPE_SPEED = 3.3
-SPEED_OVER = 0.1  # Speed is measured over this time, because single pictures are shaky.
-LONGEST_GAP = 0.25  # A fast hand is often lost for a few pictures.
-# In poor light a fast hand blurs until it cannot be found. If it vanishes while it is clearly
-# swiping, that counts too, after this many seconds.
-VANISHED_AFTER = 0.1
-VANISHED_DISTANCE = 0.6  # Share of the normal distance.
+
+@dataclass(frozen=True)
+class SwipeRules:
+    """Speeds are in palm sizes per second, distances in palm sizes and times in seconds."""
+
+    distance: float = 1.0
+    speed: float = 3.3
+    speed_over: float = 0.1  # Speed is measured over this time: single pictures are shaky.
+    within: float = 0.9  # From the end of the rest.
+    slope: float = 0.6  # How much it may go up or down, compared with sideways.
+    resting_below: float = 1.2
+    rest: float = 0.1
+    # Right after a big move the other way, a short rest is not enough.
+    rest_after_turning: float = 0.2  # At 0.15, real and made-up waves counted as swipes.
+    turned_within: float = 1.0
+    turned_distance: float = 0.5
+    distance_after_turning: float = 1.6  # Times the normal distance.
+    waving_within: float = 1.15  # Two turns within this time are a wave.
+    waving_distance: float = 0.4
+    longest_gap: float = 0.25  # A fast hand is often lost for a few pictures.
+    # In poor light a fast hand blurs until it cannot be found. If it vanishes while it is
+    # clearly swiping, that counts too, after this time.
+    vanished_after: float = 0.1
+    vanished_distance: float = 0.6  # Times the normal distance.
 
 
 @dataclass(frozen=True)
@@ -50,8 +56,8 @@ class Swipe:
 
 
 class SwipeDetector:
-    def __init__(self, distance: float = SWIPE_DISTANCE) -> None:
-        self._distance = distance
+    def __init__(self, rules: SwipeRules | None = None) -> None:
+        self._rules = rules or SwipeRules()
         self._places: deque[_Place] = deque()
         self._slow_since: float | None = None
         self._rested_at: float | None = None
@@ -63,15 +69,15 @@ class SwipeDetector:
         self._rested_at = None
 
     def update(self, time: float, reading: Reading | None) -> Swipe | None:
-        if self._places and time - self._places[-1].time > LONGEST_GAP:
+        if self._places and time - self._places[-1].time > self._rules.longest_gap:
             self.reset()
         if reading is None:
-            if self._places and time - self._places[-1].time >= VANISHED_AFTER:
-                return self._judge(self._places[-1], VANISHED_DISTANCE)
+            if self._places and time - self._places[-1].time >= self._rules.vanished_after:
+                return self._judge(self._places[-1], self._rules.vanished_distance)
             return None
         now = _Place(time, reading.x, reading.y, reading.size, reading.fingers_open)
         self._places.append(now)
-        while time - self._places[0].time > SWIPE_WITHIN + TURNED_WITHIN:
+        while time - self._places[0].time > self._rules.within + self._rules.turned_within:
             self._places.popleft()
 
         before = self._shortly_before(now)
@@ -81,10 +87,10 @@ class SwipeDetector:
         # hand mostly rises, it is still getting ready, even if it already drifts sideways.
         moved = abs(now.x - before.x)
         is_rising = before.y - now.y > moved
-        if is_rising or moved / (time - before.time) / now.size < RESTING_BELOW:
+        if is_rising or moved / (time - before.time) / now.size < self._rules.resting_below:
             if self._slow_since is None:
                 self._slow_since = before.time
-            if time - self._slow_since >= REST_SECONDS:
+            if time - self._slow_since >= self._rules.rest:
                 self._rested_at = time
                 self._rest_length = time - self._slow_since
             return None
@@ -92,13 +98,17 @@ class SwipeDetector:
         return self._judge(now, 1.0)
 
     def _shortly_before(self, now: _Place) -> _Place | None:
-        earlier = (p for p in reversed(self._places) if now.time - p.time >= SPEED_OVER)
+        earlier = (p for p in reversed(self._places) if now.time - p.time >= self._rules.speed_over)
         return next(earlier, None)
 
     def _judge(self, now: _Place, share: float) -> Swipe | None:
         """Is the movement since the last rest a swipe? Share scales the distance it needs."""
         before = self._shortly_before(now)
-        if before is None or self._rested_at is None or now.time - self._rested_at > SWIPE_WITHIN:
+        if (
+            before is None
+            or self._rested_at is None
+            or now.time - self._rested_at > self._rules.within
+        ):
             return None
         path = [p for p in self._places if p.time >= self._rested_at]
         # Size at the rest, because a blurred hand is measured badly.
@@ -108,15 +118,15 @@ class SwipeDetector:
         speed = abs(now.x - before.x) / (now.time - before.time) / size
         # The hand must be open when it starts. Later, blur can hide the fingers.
         first_half = path[: (len(path) + 1) // 2]
-        needed = self._distance * share
-        if self._rest_length < REST_AFTER_TURNING and self._turned(path[0], across):
+        needed = self._rules.distance * share
+        if self._rest_length < self._rules.rest_after_turning and self._turned(path[0], across):
             if self._is_waving(path[0]):
                 return None
-            needed = self._distance * DISTANCE_AFTER_TURNING
+            needed = self._rules.distance * self._rules.distance_after_turning
         is_swipe = (
             abs(across) >= needed * size
-            and speed >= SWIPE_SPEED
-            and abs(down) <= 0.6 * abs(across)
+            and speed >= self._rules.speed
+            and abs(down) <= self._rules.slope * abs(across)
             and travelled <= 1.15 * abs(across)  # Straight, without turning back.
             and all(p.fingers_open for p in first_half)
         )
@@ -131,14 +141,14 @@ class SwipeDetector:
     def _turned(self, start: _Place, across: float) -> bool:
         """Did the hand just make a big move the other way, before turning into this one?"""
         direction = 1 if across > 0 else -1
-        recent = [p for p in self._places if p.time >= start.time - TURNED_WITHIN]
+        recent = [p for p in self._places if p.time >= start.time - self._rules.turned_within]
         turning_point = min(recent, key=lambda p: p.x * direction)
         earlier = [p.x * direction for p in recent if p.time <= turning_point.time]
-        return max(earlier) - turning_point.x * direction > TURNED_DISTANCE * start.size
+        return max(earlier) - turning_point.x * direction > self._rules.turned_distance * start.size
 
     def _is_waving(self, start: _Place) -> bool:
         """Did the hand turn at least twice shortly before this movement?"""
-        smallest = WAVING_DISTANCE * start.size
+        smallest = self._rules.waving_distance * start.size
         places = [p for p in self._places if p.time <= start.time]
         turns: list[float] = []
         furthest, direction = places[0], 0
@@ -152,4 +162,4 @@ class SwipeDetector:
             elif abs(moved) > smallest:
                 turns.append(furthest.time)
                 direction, furthest = -direction, place
-        return sum(start.time - turn <= WAVING_WITHIN for turn in turns) >= 2
+        return sum(start.time - turn <= self._rules.waving_within for turn in turns) >= 2
