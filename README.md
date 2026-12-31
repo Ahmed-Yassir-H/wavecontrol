@@ -2,7 +2,7 @@
 
 Control slides, volume and music with hand gestures in front of your webcam. All video is processed on your own computer and never saved or sent.
 
-**Status:** early development, milestone 4 of 7. Gestures control real slides, music and volume. Swipes are not reliable yet, especially in poor light: see [results](docs/results.md).
+**Status:** early development, milestone 4 of 7. Gestures control real slides, music and volume. Swipes are much better since the camera runs at full speed in dim light, but not fully reliable yet: see [results](docs/results.md).
 
 ## Set up (Windows 11)
 
@@ -58,6 +58,7 @@ git config core.hooksPath .githooks
 
 ## Privacy
 
+- While the camera is on, the app stops the webcam from slowing down in dim light. It puts that setting back afterwards.
 - Pictures stay in memory only. A test runs the app and confirms that it writes nothing to disk and makes no network connections.
 - WaveControl can only do seven things: next or previous slide, play/pause, next or previous track, volume and pointer. The list is fixed in [actions.py](src/wavecontrol/actions.py), and it can press only five keys, listed in [desktop.py](src/wavecontrol/desktop.py).
 - Newer versions of MediaPipe send usage reports to Google, so this project uses the last version without them. A test checks this. See [decisions](docs/decisions.md).

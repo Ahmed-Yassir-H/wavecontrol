@@ -2,6 +2,28 @@
 
 Only real measurements are written here, including the bad ones.
 
+## Faster camera (31 December 2026)
+
+Swipes felt slow and were often missed. The cause was the webcam: in dim light it lowers its own speed. Windows calls this low-light compensation. The app now turns it off while it uses the camera, and puts it back afterwards. Measured in the same room, one after the other:
+
+| Low-light compensation | Pictures per second | Brightness |
+|---|---|---|
+| On, as before | 17 | 134 |
+| Off | 30 | 92 |
+| Put back | 17 | 110 |
+
+A short live session followed, in the same dim room, with the same person and fake actions. The swipes were counted afterwards from the recorded movement.
+
+| | Before, dim light | With the faster camera |
+|---|---|---|
+| Swipe right | 1 of 5 | about 6 of 7 |
+| Swipe left | 3 of 5 | 4 of 8 |
+| Actions from waving | not tested | 0 |
+
+The missed left swipes were made in one curve, with the hand still rising. The rule now accepts that. Replaying the same recording gives 7 of 8 left swipes. That is a **practice score**, because the rule was changed after looking at it. Waving still triggers nothing in all recordings.
+
+From the start of the movement, a swipe takes about 0.4 seconds to count, because the hand must first travel one palm width. The new camera speed did not change that much: it mainly makes swipes less likely to be missed. Play/pause still fires when an open hand rests for a second.
+
 ## Milestone 4: real actions (31 December 2026)
 
 One live session with the developer, on the practice page `scripts/try_it.html`, in poor evening light (17 pictures per second). The rules were **not** tuned on this session, so it is the first fair look, but it is one person and very few tries.
@@ -64,7 +86,7 @@ Three guided sessions with the same person, who is also the developer. The rules
 | 2, evening light | 17 | 47% right, 62% left |
 | 3, brighter | 27 to 29 | 81% right, 79% left |
 
-The person sometimes lowered the hand between swipes, so 100% is not expected. In poor light this webcam slows down, and a fast hand becomes a blur that cannot be found. A fixed, shorter exposure kept 30 pictures per second, but the picture became very dark (brightness 38 instead of 136). We do not change camera settings, because that could affect other apps.
+The person sometimes lowered the hand between swipes, so 100% is not expected. In poor light this webcam slows down, and a fast hand becomes a blur that cannot be found. A fixed, shorter exposure kept 30 pictures per second, but the picture became very dark (brightness 38 instead of 136). That is why we did not use it. A better way was found later: see the faster camera above.
 
 More sensitive tracking did not help. On the same pictures during swipes, the normal settings found the hand in 81% and 79%, sensitive settings in 80% and 80%, and searching every picture in 75% and 75%.
 

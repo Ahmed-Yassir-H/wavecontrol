@@ -85,3 +85,17 @@ It works even if the window is stuck. The plan said Ctrl+Alt+F12, but Microsoft 
 ## 20. Tests cannot reach the real computer
 
 A guard replaces the Windows functions in every test and fails the test if something still tries to use them. Another test reads the app's own code and fails if it finds a way to run programs, delete files, save pictures or use the network.
+
+## 21. The webcam may not slow down in dim light
+
+`low_light.py` turns off low-light compensation while the app uses the camera. Pictures are a little darker, but almost twice as many arrive, and a fast hand is blurred less. Other apps share this setting, so it is put back when the camera is released. A small note in the user's app-data folder allows a repair after a crash. The note contains one word and nothing about the user.
+
+## 22. A rising hand is getting ready
+
+People raise the hand and swipe in one curve. While the hand mostly moves up, it counts as resting, even if it already drifts sideways.
+
+## 23. Public data for tuning: IPN HandS
+
+[IPN HandS](https://github.com/GibranBenitez/IPN-hand/blob/master/README_HandS.md) by Benitez-Garcia et al. has hand points for 200 webcam videos of 50 people, including about 200 swipes each way and many natural movements. The licence is CC BY 4.0, and the points come from MediaPipe, like ours. It contains numbers only. We looked at two others: Jester needs an account and is offered for research, and HaGRID is mostly still hand shapes and hundreds of gigabytes.
+
+The rules will be tuned on its training list and measured once on its test list.
