@@ -1,8 +1,9 @@
 """The main window: camera status, mode, live preview, and what the gestures do."""
 
-from PySide6.QtCore import QTimer
+from PySide6.QtCore import QTimer, Signal
 from PySide6.QtGui import QCloseEvent
 from PySide6.QtWidgets import (
+    QCheckBox,
     QComboBox,
     QHBoxLayout,
     QLabel,
@@ -13,41 +14,33 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from wavecontrol.actions import PracticeLog
+from wavecontrol.actions import ActionLog
 from wavecontrol.control import Mode, Status
+from wavecontrol.desktop import ActionRunner
 from wavecontrol.engine import Engine, Result, SpeedMeter, State
 from wavecontrol.gestures import Gesture
 from wavecontrol.ui.preview import Preview
+from wavecontrol.ui.words import GESTURES, MODES, STATUS
 
-STATUS = {
-    State.OFF: "Camera off",
-    State.STARTING: "Camera starting...",
-    State.ON: "Camera on",
-    State.STOPPING: "Camera turning off...",
-}
-GESTURES = {
-    Gesture.SWIPE_RIGHT: "Swipe right",
-    Gesture.SWIPE_LEFT: "Swipe left",
-    Gesture.OPEN_PALM: "Open palm",
-    Gesture.PINCH: "Pinch",
-    Gesture.POINT: "Point",
-    Gesture.FIST: "Fist",
-}
-MODES = {Mode.SLIDES: "Slides", Mode.MUSIC: "Music", Mode.OFF: "Off"}
 PRIVACY = "Pictures stay in memory. Nothing is saved or sent."
 DARK = "It is quite dark. Turn on a light, or face a window, so your hand is easier to see."
 SLOW = "The camera is slow, which makes swipes harder to see. More light usually helps."
-SLOW_BELOW = 20
 STATUS_STYLE = "font-weight: 600; padding: 4px 12px; border-radius: 12px; color: white; "
 # How long a swipe stays on screen, in pictures of the timer (15 ms each).
 SHOW_SWIPE_FOR = 50
 
 
 class MainWindow(QMainWindow):
-    def __init__(self, engine: Engine, practice: PracticeLog) -> None:
+    closed = Signal()
+
+    def __init__(
+        self, engine: Engine, action_log: ActionLog, runner: ActionRunner | None = None
+    ) -> None:
+        """Without a runner, actions are only written down."""
         super().__init__()
         self._engine = engine
-        self._practice = practice
+        self._log = action_log
+        self._runner = runner
         self._meter = SpeedMeter()
         self._last: Result | None = None
         self._shown_state: State | None = None
@@ -77,8 +70,17 @@ class MainWindow(QMainWindow):
         self.hold.setRange(0, 100)
         self.hold.setTextVisible(False)
         self.hold.setFixedWidth(200)
-        self.practice = QLabel()
-        self.practice.setAccessibleName("Practice actions")
+        self.last_actions = QLabel()
+        self.last_actions.setAccessibleName("Last actions")
+        self.last_actions.setWordWrap(True)
+        self.practice = QCheckBox("Practice only: nothing on your computer changes")
+        self.practice.setChecked(runner is None or runner.practice)
+        self.practice.setEnabled(runner is not None)
+        self.practice.toggled.connect(self._change_practice)
+        self.background = QPushButton("Keep running in background")
+        self.background.setToolTip("Hides this window. The status stays on your screen.")
+        self.background.setMinimumHeight(36)
+        self.shortcut = QLabel()
         self.details = QLabel(PRIVACY)
         self.details.setWordWrap(True)
 
@@ -95,8 +97,14 @@ class MainWindow(QMainWindow):
         layout.addLayout(top)
         layout.addWidget(self.preview, stretch=1)
         layout.addLayout(middle)
-        layout.addWidget(self.practice)
+        layout.addWidget(self.last_actions)
         layout.addWidget(self.details)
+        bottom = QHBoxLayout()
+        bottom.addWidget(self.practice)
+        bottom.addStretch()
+        bottom.addWidget(self.background)
+        layout.addLayout(bottom)
+        layout.addWidget(self.shortcut)
         page = QWidget()
         page.setLayout(layout)
         self.setCentralWidget(page)
@@ -108,38 +116,33 @@ class MainWindow(QMainWindow):
         self.refresh()
 
     def _switch_camera(self) -> None:
-        if self._engine.state is State.OFF:
-            self._meter = SpeedMeter()
-            self._last = None
-            self._engine.start()
-        else:
-            self._engine.request_stop()
+        self._engine.switch()
         self.refresh()
 
     def _change_mode(self) -> None:
-        mode = Mode(self.mode.currentData())
-        self._engine.controller.mode = mode
-        if mode is Mode.OFF:
-            self._engine.request_stop()  # Off means that the camera is off too.
+        self._engine.set_mode(Mode(self.mode.currentData()))
         self.refresh()
+
+    def _change_practice(self, practice: bool) -> None:
+        if self._runner:
+            self._runner.practice = practice
+            self._runner.forget()
 
     def refresh(self) -> None:
         state, mode = self._engine.state, self._engine.controller.mode
         if state is not self._shown_state or mode is not self._shown_mode:
             self._show_state(state, mode)
-        self.practice.setText(
-            "Practice only, nothing on your computer changes:  "
-            + ("  >  ".join(self._practice.lines) or "no actions yet")
-        )
+        self.last_actions.setText("Last actions:  " + ("  >  ".join(self._log.lines) or "none yet"))
         result = self._engine.latest
         if state is State.ON and result is not None:
             self._keep_swipe = max(0, self._keep_swipe - 1)
             if result is not self._last:
                 self._last = result
                 self._meter.add(result)
-                self.preview.show_result(result)
-                self._show_gesture(result.status)
-                self.details.setText(self._describe(result))
+                if self.isVisible():  # Nothing needs drawing while the window is hidden.
+                    self.preview.show_result(result)
+                    self._show_gesture(result.status)
+                    self.details.setText(self._describe(result))
         else:
             self._last = None
             self.gesture.setText("")
@@ -147,7 +150,12 @@ class MainWindow(QMainWindow):
             self.preview.show_message(self._engine.error or STATUS[state])
 
     def _show_state(self, state: State, mode: Mode) -> None:
+        if state is State.STARTING:
+            self._meter = SpeedMeter()
         self._shown_state, self._shown_mode = state, mode
+        self.mode.blockSignals(True)  # The mode may have been changed in the tray menu.
+        self.mode.setCurrentIndex(self.mode.findData(mode))
+        self.mode.blockSignals(False)
         self.camera_status.setText(STATUS[state])
         colour = "#2E3338" if state is State.OFF else "#B42318"
         self.camera_status.setStyleSheet(f"{STATUS_STYLE} background: {colour};")
@@ -185,7 +193,7 @@ class MainWindow(QMainWindow):
         if speed:
             parts.append(f"{speed.frames_per_second:.0f} pictures per second")
             parts.append(f"{speed.delay * 1000:.0f} ms delay")
-            if not advice and self._meter.is_full and speed.frames_per_second < SLOW_BELOW:
+            if not advice and self._meter.is_slow:
                 advice = SLOW
         text = "  |  ".join(parts)
         return f"{text}\n{advice}" if advice else text
@@ -195,3 +203,4 @@ class MainWindow(QMainWindow):
         self._timer.stop()
         self._engine.stop()
         event.accept()
+        self.closed.emit()

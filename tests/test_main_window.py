@@ -3,15 +3,15 @@ from pytestqt.qtbot import QtBot
 
 from fakes import FakeCamera, FakeTracker, fake_controller, hand, make_engine
 from made_up_hands import make_hand
-from wavecontrol.actions import PracticeLog
+from wavecontrol.actions import ActionLog
 from wavecontrol.camera import Camera, CameraError
 from wavecontrol.control import Controller, Mode
 from wavecontrol.engine import Engine
 from wavecontrol.ui.main_window import MainWindow
 
 
-def open_window(qtbot: QtBot, engine: Engine, practice: PracticeLog | None = None) -> MainWindow:
-    window = MainWindow(engine, practice or PracticeLog())
+def open_window(qtbot: QtBot, engine: Engine, practice: ActionLog | None = None) -> MainWindow:
+    window = MainWindow(engine, practice or ActionLog())
     qtbot.addWidget(window)
     window.show()
     return window
@@ -91,15 +91,15 @@ def test_window_stays_responsive_while_tracking_is_slow(qtbot: QtBot) -> None:
 
 
 def test_gesture_confidence_and_practice_action_are_shown(qtbot: QtBot) -> None:
-    practice = PracticeLog()
+    practice = ActionLog()
     tracker = FakeTracker((make_hand("palm"),))
     camera = FakeCamera(seconds_per_picture=0.02)
     window = open_window(qtbot, make_engine(camera, tracker, Controller(practice)), practice)
     click(qtbot, window)
     qtbot.waitUntil(lambda: "Open palm" in window.gesture.text())
     assert "% sure" in window.gesture.text()
-    qtbot.waitUntil(lambda: "Play/pause" in window.practice.text())
-    assert "nothing on your computer changes" in window.practice.text()
+    qtbot.waitUntil(lambda: "Play/pause" in window.last_actions.text())
+    assert window.practice.isChecked(), "without a runner, nothing real can happen"
     window.close()
 
 

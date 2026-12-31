@@ -18,7 +18,7 @@ import cv2
 import numpy as np
 
 from wavecontrol.camera import Camera, CameraError, Image
-from wavecontrol.control import Controller, Status
+from wavecontrol.control import Controller, Mode, Status
 from wavecontrol.tracking import Hand, HandTracker, ModelError
 
 log = logging.getLogger(__name__)
@@ -27,6 +27,8 @@ log = logging.getLogger(__name__)
 SECONDS_WITHOUT_PICTURE = 2.0
 # Average brightness, from 0 (black) to 255 (white), below which hands are hard to see.
 DARK_BELOW = 50.0
+# Webcams slow down in poor light. Below this many pictures per second, fast swipes are missed.
+SLOW_BELOW = 20.0
 
 
 class State(Enum):
@@ -75,6 +77,11 @@ class SpeedMeter:
     @property
     def is_full(self) -> bool:
         return len(self._results) == self._results.maxlen
+
+    @property
+    def is_slow(self) -> bool:
+        speed = self.speed()
+        return self.is_full and speed is not None and speed.frames_per_second < SLOW_BELOW
 
     def speed(self) -> Speed | None:
         if len(self._results) < 2:
@@ -240,8 +247,20 @@ class Engine:
         if self.state is State.OFF:
             self._session = _Session(self._open_camera, self._make_tracker, self.controller)
 
+    def switch(self) -> None:
+        """Turn the camera on if it is off, and off if it is on."""
+        if self.state is not State.OFF:
+            self.request_stop()
+        elif self.controller.mode is not Mode.OFF:
+            self.start()
+
+    def set_mode(self, mode: Mode) -> None:
+        self.controller.mode = mode
+        if mode is Mode.OFF:
+            self.request_stop()  # Off means that the camera is off too.
+
     def request_stop(self) -> None:
-        """Ask the camera to stop, without waiting for it."""
+        """Ask the camera to stop, without waiting for it. Any thread may call this."""
         if self._session:
             self._session.request_stop()
 

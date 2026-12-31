@@ -36,11 +36,12 @@ def main() -> None:
     import cv2
     from PySide6.QtWidgets import QApplication
 
-    from wavecontrol.actions import PracticeLog
+    from wavecontrol.actions import ActionLog
     from wavecontrol.camera import Image
     from wavecontrol.control import Controller
     from wavecontrol.engine import Engine, State
     from wavecontrol.tracking import MediaPipeTracker
+    from wavecontrol.ui.background import Background
     from wavecontrol.ui.main_window import MainWindow
 
     class NoiseCamera:
@@ -59,11 +60,13 @@ def main() -> None:
             pass
 
     camera = NoiseCamera()
-    practice = PracticeLog()
+    practice = ActionLog()
     app = QApplication([])
     engine = Engine(lambda: camera, MediaPipeTracker, Controller(practice))
     window = MainWindow(engine, practice)
     window.show()
+    background = Background(engine, practice)
+    background.start()
     me = psutil.Process()
     connections: set[str] = set()
     # Loading is finished. From here on, only the running app is measured.
@@ -93,6 +96,7 @@ def main() -> None:
         time.sleep(0.01)
     disk_bytes = me.io_counters().write_bytes - disk_before
     window.close()
+    background.close()
     if listener:
         listener.close()
     assert engine.state is State.OFF
