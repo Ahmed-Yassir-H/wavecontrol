@@ -41,3 +41,27 @@ The first picture arrived about 1.2 seconds after turning the camera on. We did 
 ## 9. Privacy is tested from outside Python
 
 Hand tracking runs in a library that Python cannot watch. The privacy test therefore starts the app as a separate program and asks the operating system how much it wrote to disk and which connections it has. A deliberate leak proves that the test can fail.
+
+## 10. Simple rules instead of machine learning for the default gestures
+
+Finger positions are compared with the size of the palm. The rules are easy to explain and test, and need no training data. Custom gestures in milestone 5 will use scikit-learn.
+
+## 11. A swipe starts from a short rest
+
+A hand that enters the picture is already moving, so it is ignored. After a big move the other way, a longer rest is needed (0.2 seconds). At 0.15 seconds, waving started to count as swiping. The price is that fast back-and-forth swipes are missed: the hand should be lowered between swipes.
+
+## 12. A swipe may end with the hand vanishing
+
+A fast hand often blurs until it cannot be found. If it vanishes while clearly swiping, the swipe counts.
+
+## 13. Open palm needs one second, and a very still hand
+
+People rest an open hand before and between swipes. So play/pause needs a longer hold than first planned (1 second instead of 0.7), and waits 4 seconds after a swipe. Both the palm and the fingertip must be still, because in a small wave only the fingers move.
+
+## 14. Actions are fake by default
+
+The gesture code only knows "something that performs actions". Tests and the app use a version that writes them down. The real one is added in milestone 4.
+
+## 15. Recordings contain only hand points
+
+They are kept in a folder that Git ignores and the push check forbids.

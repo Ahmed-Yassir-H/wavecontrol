@@ -2,7 +2,7 @@
 
 Control slides, volume and music with hand gestures in front of your webcam. All video is processed on your own computer and never saved or sent.
 
-**Status:** early development, milestone 2 of 7. The live preview finds hands and shows 21 points on each. Gestures do nothing yet.
+**Status:** early development, milestone 3 of 7. Gestures are recognised in the live preview, but actions are only written down. Nothing on your computer changes yet. Swipes to the right are not reliable yet: see [results](docs/results.md).
 
 ## Set up (Windows 11)
 
@@ -15,6 +15,18 @@ uv run python -m wavecontrol
 ```
 
 Click **Turn camera on**. The camera is off until you do, and closing the window releases it.
+
+### Gestures
+
+| Gesture | Slides | Music |
+|---|---|---|
+| Swipe right or left with an open hand | Next or previous slide | Next or previous track |
+| Open palm, held still for 1 second | Play/pause | Play/pause |
+| Pinch thumb and index finger, then move up or down | Volume | Volume |
+| Point with the index finger | Laser pointer | Nothing |
+| Fist, held for 1 second | Gestures on or off | Gestures on or off |
+
+Tips: use good light, rest your hand for a moment before a swipe, and lower it afterwards. The app follows one hand and ignores others.
 
 To test your own webcam with simple instructions (about one minute, only numbers are shown):
 
