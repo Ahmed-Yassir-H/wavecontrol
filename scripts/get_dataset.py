@@ -1,0 +1,64 @@
+"""Downloads the IPN HandS hand points, for tuning and testing. Usage: python scripts/get_dataset.py
+
+Numbers only: 21 points per hand for 200 videos of 50 people. No videos and no faces.
+By Benitez-Garcia et al., licence CC BY 4.0. Kept in the data folder, which Git ignores.
+https://github.com/GibranBenitez/IPN-hand/blob/master/README_HandS.md
+"""
+
+import hashlib
+import urllib.request
+from pathlib import Path
+
+FOLDER = Path(__file__).resolve().parents[1] / "data" / "ipn_hands"
+ADDRESS = "https://drive.usercontent.google.com/download?export=download&confirm=t&id="
+# Name, Google Drive number, and the fingerprint published by the authors.
+FILES = (
+    (
+        "IPN_HandS_annotations.zip",
+        "1HybcqZqnNKZGgJJXCMjj6tLFbpsNP_a1",
+        "4686a2ebf70a6036166c261bc6992d050cfba08c3b18edcdd460b3fa9f30ec71",
+    ),
+    (
+        "IPN_HandS_landmarks_MPHands.zip",
+        "1Y-3_MUHJ6OYpv-BNof5vYDRR4YNgrGQ2",
+        "e511bb2b902207b82a296190daadc30a057f3abc16f628579542d2b1274ce598",
+    ),
+)
+
+
+def fingerprint(path: Path) -> str:
+    with path.open("rb") as file:
+        return hashlib.file_digest(file, "sha256").hexdigest()
+
+
+def main() -> int:
+    FOLDER.mkdir(parents=True, exist_ok=True)
+    for name, number, expected in FILES:
+        path = FOLDER / name
+        if path.exists() and fingerprint(path) == expected:
+            print(f"{name}: already here")
+            continue
+        print(f"{name}: downloading...", flush=True)
+        part = path.with_suffix(".part")
+        with (
+            urllib.request.urlopen(ADDRESS + number, timeout=60) as reply,  # noqa: S310 - https
+            part.open("wb") as file,
+        ):
+            is_page = reply.headers.get_content_type() == "text/html"
+            while block := reply.read(1 << 20):
+                file.write(block)
+        if is_page:
+            part.unlink()
+            print("Google's daily limit for this file is reached. Try again tomorrow.")
+            return 1
+        if fingerprint(part) != expected:
+            part.unlink()
+            print("Stopped: the file is not the one the authors published. Nothing was kept.")
+            return 1
+        part.replace(path)
+        print(f"{name}: saved and verified")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

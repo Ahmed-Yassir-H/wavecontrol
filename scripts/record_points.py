@@ -5,6 +5,7 @@ Usage: uv run python scripts/record_points.py
 Saves only hand-point numbers, in the recordings folder, which Git ignores. Never pictures.
 """
 
+import argparse
 import json
 import time
 from collections import Counter, deque
@@ -33,7 +34,7 @@ FOLDER = Path(__file__).resolve().parents[1] / "recordings"
 GET_READY = 5.0
 INTRO = (
     "Nothing on your computer will change: actions are only written down. Hand points (numbers, "
-    "no pictures) are kept on this laptop. It takes about 2 minutes. Use one hand. Click Start."
+    "no pictures) are kept on this laptop. Use one hand. Click Start."
 )
 STEPS = (
     Step("swipe_right", "SWIPE RIGHT 5 times: open hand, then lower it each time", 16),
@@ -50,14 +51,15 @@ STEPS = (
 
 
 class ComparingTracker:
-    """Runs several settings on the same pictures. The app uses the first one."""
+    """Can run several settings on the same pictures, which is slower. The app uses the first."""
 
-    def __init__(self) -> None:
+    def __init__(self, compare: bool) -> None:
         self._trackers = {
             "normal": MediaPipeTracker(),
-            "sensitive": MediaPipeTracker(find=0.3, present=0.3, follow=0.3),
-            "search": MediaPipeTracker(find=0.3, present=0.3, search_always=True),
         }
+        if compare:
+            self._trackers["sensitive"] = MediaPipeTracker(find=0.3, present=0.3, follow=0.3)
+            self._trackers["search"] = MediaPipeTracker(find=0.3, present=0.3, search_always=True)
         self._pool = ThreadPoolExecutor(len(self._trackers))
         # Only the last few pictures, to match them with the engine's results.
         self.recent: deque[tuple[Image, dict[str, tuple[Hand, ...]]]] = deque(maxlen=6)
@@ -120,12 +122,17 @@ Frame = dict[str, Any]
 
 
 def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--only", nargs="+", choices=[step.name for step in STEPS])
+    parser.add_argument("--compare", action="store_true", help="also try other tracker settings")
+    options = parser.parse_args()
+    chosen = [s for s in STEPS if options.only is None or s.name in options.only]
     app = QApplication([])
     practice, fake = ActionLog(), RecordingPerformer()
     trackers: list[ComparingTracker] = []
 
     def make_tracker() -> ComparingTracker:
-        trackers.append(ComparingTracker())
+        trackers.append(ComparingTracker(options.compare))
         return trackers[-1]
 
     engine = Engine(Webcam, make_tracker, Controller(Tee(practice, fake)))
@@ -157,7 +164,7 @@ def main() -> int:
 
         return save
 
-    for step in STEPS:
+    for step in chosen:
         waiting = len(fake.commands)
         guide.count_down(step, GET_READY, saver(f"{step.name} (before)"))
         before = len(fake.commands)
@@ -167,6 +174,7 @@ def main() -> int:
         found = ", ".join(
             f"{name} {sum(bool(f.get(key)) for f in frames) / count:.0%}"
             for name, key in (("normal", "hands"), ("sensitive", "sensitive"), ("search", "search"))
+            if frames and key in frames[0]
         )
         light = sum(f["brightness"] for f in frames) / count
         print(
