@@ -13,7 +13,7 @@ from statistics import median, quantiles
 from PySide6.QtWidgets import QApplication
 
 from guided import Guide, Step
-from wavecontrol.actions import PracticeLog
+from wavecontrol.actions import ActionLog
 from wavecontrol.camera import Camera, Image, Webcam
 from wavecontrol.control import Controller
 from wavecontrol.engine import Engine, Result
@@ -86,7 +86,7 @@ def main() -> int:
     options = parser.parse_args()
 
     app = QApplication([])
-    practice = PracticeLog()
+    practice = ActionLog()
     cameras: list[CountingCamera] = []
 
     def open_camera() -> Camera:

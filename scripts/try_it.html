@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>WaveControl practice page</title>
+<style>
+  body { margin: 0; height: 100vh; display: grid; place-content: center; gap: 24px; text-align: center;
+         background: #15171a; color: #f2f4f7; font: 22px system-ui, sans-serif; }
+  #slide { font-size: 110px; font-weight: 700; margin: 0; }
+  button { font: inherit; font-weight: 600; padding: 14px 32px; border-radius: 12px; border: 0;
+           background: #3ddbd9; color: #10201f; cursor: pointer; }
+  p { margin: 0; }
+  #log { color: #b8c0cc; font-size: 18px; min-height: 5em; white-space: pre-line; }
+</style>
+<h1 id="slide">Slide 1</h1>
+<p id="music">Music: not started</p>
+<p><button id="start">Start the quiet music</button></p>
+<p id="log">Works offline. Nothing is loaded or sent.</p>
+<audio id="audio" loop></audio>
+<script>
+  // Slides react to Page Up and Page Down. Music reacts to the media keys, like any player.
+  const $ = id => document.getElementById(id), audio = $("audio"), counts = {}, notes = [220, 262, 330, 392];
+  let slide = 1, track = 1;
+  function log(name) {
+    counts[name] = (counts[name] || 0) + 1;
+    $("log").textContent = Object.entries(counts).map(([n, c]) => `${n}: ${c}`).join("\n");
+  }
+  function tune(note) { // 12 seconds of a soft tone, made here so that no file is needed.
+    const rate = 8000, length = rate * 12, data = new DataView(new ArrayBuffer(44 + length));
+    const text = (at, s) => [...s].forEach((c, i) => data.setUint8(at + i, c.charCodeAt(0)));
+    text(0, "RIFF"); data.setUint32(4, 36 + length, true); text(8, "WAVEfmt "); data.setUint32(16, 16, true);
+    data.setUint16(20, 1, true); data.setUint16(22, 1, true); data.setUint32(24, rate, true);
+    data.setUint32(28, rate, true); data.setUint16(32, 1, true); data.setUint16(34, 8, true);
+    text(36, "data"); data.setUint32(40, length, true);
+    for (let i = 0; i < length; i++) {
+      const t = i / rate, fade = Math.exp(-3 * (t % 1));
+      data.setUint8(44 + i, 128 + 40 * fade * Math.sin(2 * Math.PI * note * (1 + (Math.floor(t) % 3) / 4) * t));
+    }
+    return URL.createObjectURL(new Blob([data], { type: "audio/wav" }));
+  }
+  function show() {
+    $("music").textContent = `Music: track ${track}, ${audio.paused ? "paused" : "playing"}`;
+    navigator.mediaSession.metadata = new MediaMetadata({ title: `Track ${track}`, artist: "WaveControl practice" });
+    navigator.mediaSession.playbackState = audio.paused ? "paused" : "playing";
+  }
+  function play(step) {
+    track = (track - 1 + step + notes.length) % notes.length + 1;
+    audio.src = tune(notes[track - 1]); audio.volume = 0.4; audio.play().then(show);
+  }
+  addEventListener("keydown", e => {
+    if (e.key !== "PageDown" && e.key !== "PageUp") return;
+    e.preventDefault(); slide = Math.max(1, slide + (e.key === "PageDown" ? 1 : -1));
+    $("slide").textContent = `Slide ${slide}`; log(e.key === "PageDown" ? "Next slide" : "Previous slide");
+  });
+  $("start").onclick = () => { play(0); $("start").blur(); };
+  const on = (name, run) => navigator.mediaSession.setActionHandler(name, run);
+  on("play", () => { log("Play"); audio.play().then(show); });
+  on("pause", () => { log("Pause"); audio.pause(); show(); });
+  on("nexttrack", () => { log("Next track"); play(1); });
+  on("previoustrack", () => { log("Previous track"); play(-1); });
+</script>
+</html>

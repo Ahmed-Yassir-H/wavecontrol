@@ -18,9 +18,9 @@ from PySide6.QtWidgets import QApplication
 from guided import Guide, Step
 from wavecontrol.actions import (
     Action,
+    ActionLog,
     ActionPerformer,
     Command,
-    PracticeLog,
     RecordingPerformer,
 )
 from wavecontrol.camera import Image, Webcam
@@ -121,7 +121,7 @@ Frame = dict[str, Any]
 
 def main() -> int:
     app = QApplication([])
-    practice, fake = PracticeLog(), RecordingPerformer()
+    practice, fake = ActionLog(), RecordingPerformer()
     trackers: list[ComparingTracker] = []
 
     def make_tracker() -> ComparingTracker:
