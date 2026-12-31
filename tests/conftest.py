@@ -28,3 +28,8 @@ def the_real_computer_is_out_of_reach(monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setattr(windows.WindowsSystem, "__init__", no_system)
     monkeypatch.setattr(low_light.DirectShowSetting, "__init__", no_setting)
+
+    def no_list() -> list[str]:
+        raise AssertionError("a test tried to list the real cameras")
+
+    monkeypatch.setattr(low_light, "camera_names", no_list)

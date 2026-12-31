@@ -4,7 +4,7 @@ from typing import Any
 import cv2
 import pytest
 
-from wavecontrol import camera
+from wavecontrol import camera, low_light
 from wavecontrol.camera import CameraError, Webcam
 
 
@@ -33,9 +33,20 @@ def test_blocked_camera_explains_where_to_allow_it(monkeypatch: pytest.MonkeyPat
         Webcam()
 
 
-def test_missing_or_busy_camera_is_explained_and_released(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize(
+    ("cameras", "message"),
+    [
+        ([], "No camera was found"),
+        (["HP Camera"], "Another app"),
+        (None, "Another app"),  # The cameras could not be listed.
+    ],
+)
+def test_missing_or_busy_camera_is_explained_and_released(
+    monkeypatch: pytest.MonkeyPatch, cameras: list[str] | None, message: str
+) -> None:
     monkeypatch.setattr(camera, "access_is_denied", lambda: False)
-    with pytest.raises(CameraError, match="Another app"):
+    monkeypatch.setattr(low_light, "list_cameras", lambda: cameras)
+    with pytest.raises(CameraError, match=message):
         Webcam()
     assert FakeCapture.last.released
 
