@@ -51,6 +51,12 @@ class Preview(QWidget):
         painter.drawImage(area, image)
         for hand in self.result.hands:
             self._draw_hand(painter, area, hand)
+        if self.result.status.pointer:
+            x, y = self.result.status.pointer
+            painter.setPen(QPen(QColor("white"), 2))
+            painter.setBrush(QColor("#E5002B"))
+            place = QPointF(area.x() + x * area.width(), area.y() + y * area.height())
+            painter.drawEllipse(place, 9, 9)
 
     def _draw_hand(self, painter: QPainter, area: QRectF, hand: Hand) -> None:
         dots = [

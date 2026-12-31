@@ -61,7 +61,17 @@ def real_side(label: str) -> Literal["left", "right"]:
 
 
 class MediaPipeTracker:
-    def __init__(self) -> None:
+    def __init__(
+        self,
+        find: float = 0.5,
+        present: float = 0.5,
+        follow: float = 0.5,
+        search_always: bool = False,
+    ) -> None:
+        """Find, present and follow are how sure MediaPipe must be, from 0 to 1.
+
+        Search_always looks for hands in every picture, instead of following them between pictures.
+        """
         try:
             model = MODEL_PATH.read_bytes()
         except OSError as error:
@@ -70,17 +80,27 @@ class MediaPipeTracker:
             ) from error
         if not is_genuine(model):
             raise ModelError("The hand model is damaged. Run: uv run python scripts/get_model.py")
+        self._search_always = search_always
         self._landmarker = vision.HandLandmarker.create_from_options(
             vision.HandLandmarkerOptions(
                 base_options=BaseOptions(model_asset_buffer=model),
-                running_mode=vision.RunningMode.VIDEO,
+                running_mode=vision.RunningMode.IMAGE
+                if search_always
+                else vision.RunningMode.VIDEO,
                 num_hands=2,
+                min_hand_detection_confidence=find,
+                min_hand_presence_confidence=present,
+                min_tracking_confidence=follow,
             )
         )
 
     def find_hands(self, picture: Image, milliseconds: int) -> tuple[Hand, ...]:
         image = mp.Image(image_format=mp.ImageFormat.SRGB, data=picture)
-        found = self._landmarker.detect_for_video(image, milliseconds)
+        found = (
+            self._landmarker.detect(image)
+            if self._search_always
+            else self._landmarker.detect_for_video(image, milliseconds)
+        )
         return tuple(
             Hand(
                 points=tuple(Point(p.x, p.y, p.z) for p in points),

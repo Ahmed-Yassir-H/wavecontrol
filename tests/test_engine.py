@@ -5,9 +5,12 @@ from collections.abc import Iterator
 import numpy as np
 import pytest
 
-from fakes import FakeCamera, FakeTracker, hand, make_engine, wait_until
+from fakes import FakeCamera, FakeTracker, fake_controller, hand, make_engine, wait_until
+from made_up_hands import make_hand
 from wavecontrol import engine as engine_module
+from wavecontrol.actions import Action, RecordingPerformer
 from wavecontrol.camera import Camera, CameraError, Image
+from wavecontrol.control import Controller, Status
 from wavecontrol.engine import Engine, Result, SpeedMeter, State
 from wavecontrol.tracking import Hand, ModelError
 
@@ -68,7 +71,7 @@ def test_starting_twice_opens_one_camera() -> None:
         opened.append(1)
         return FakeCamera()
 
-    engine = Engine(open_camera, FakeTracker)
+    engine = Engine(open_camera, FakeTracker, fake_controller())
     engine.start()
     engine.start()
     wait_until(lambda: engine.latest is not None)
@@ -103,7 +106,7 @@ def test_stopping_while_the_camera_is_still_opening_releases_it() -> None:
         time.sleep(0.2)
         return camera
 
-    engine = Engine(open_slowly, FakeTracker)
+    engine = Engine(open_slowly, FakeTracker, fake_controller())
     engine.start()
     assert engine.state is State.STARTING
     assert engine.stop()
@@ -140,7 +143,7 @@ def test_camera_that_cannot_open_shows_its_message() -> None:
     def cannot_open() -> Camera:
         raise CameraError("in use")
 
-    engine = Engine(cannot_open, FakeTracker)
+    engine = Engine(cannot_open, FakeTracker, fake_controller())
     engine.start()
     wait_until(lambda: engine.state is State.OFF)
     assert engine.error == "in use"
@@ -162,7 +165,7 @@ def test_missing_model_shows_its_message_and_releases_the_camera() -> None:
     def no_model() -> FakeTracker:
         raise ModelError("model missing")
 
-    engine = Engine(lambda: camera, no_model)
+    engine = Engine(lambda: camera, no_model, fake_controller())
     engine.start()
     wait_until(lambda: engine.state is State.OFF)
     assert engine.error == "model missing"
@@ -232,8 +235,31 @@ def test_speed_meter() -> None:
     assert meter.speed() is None
     blank = np.zeros((1, 1, 3), dtype=np.uint8)
     for number in range(11):
-        meter.add(Result(blank, (), 128, number * 0.05, number * 0.05 + 0.03))
+        meter.add(Result(blank, (), Status(), 128, number * 0.05, number * 0.05 + 0.03))
     speed = meter.speed()
     assert speed is not None
     assert speed.frames_per_second == pytest.approx(20)
     assert speed.delay == pytest.approx(0.03)
+
+
+def test_gestures_reach_the_performer_and_the_result() -> None:
+    fake = RecordingPerformer()
+    tracker = FakeTracker((make_hand("palm"),))
+    engine = make_engine(FakeCamera(seconds_per_picture=0.02), tracker, Controller(fake))
+    engine.start()
+    wait_until(lambda: fake.commands != [])
+    assert engine.latest is not None
+    assert engine.latest.status.gesture is not None
+    assert engine.stop()
+    assert fake.actions == [Action.PLAY_PAUSE]
+
+
+def test_unplugging_the_camera_hides_the_pointer(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(engine_module, "SECONDS_WITHOUT_PICTURE", 0.1)
+    fake, camera = RecordingPerformer(), FakeCamera(seconds_per_picture=0.02)
+    engine = make_engine(camera, FakeTracker((make_hand("point"),)), Controller(fake))
+    engine.start()
+    wait_until(lambda: fake.commands != [])
+    camera.unplugged = True
+    wait_until(lambda: engine.state is State.OFF)
+    assert fake.commands[-1].position is None

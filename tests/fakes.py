@@ -6,7 +6,9 @@ from collections.abc import Callable
 
 import numpy as np
 
+from wavecontrol.actions import RecordingPerformer
 from wavecontrol.camera import Image
+from wavecontrol.control import Controller
 from wavecontrol.engine import Engine
 from wavecontrol.tracking import POINTS_PER_HAND, Hand, Point
 
@@ -57,9 +59,15 @@ class FakeTracker:
         self.closed.set()
 
 
-def make_engine(camera: FakeCamera, tracker: FakeTracker | None = None) -> Engine:
+def fake_controller() -> Controller:
+    return Controller(RecordingPerformer())
+
+
+def make_engine(
+    camera: FakeCamera, tracker: FakeTracker | None = None, controller: Controller | None = None
+) -> Engine:
     chosen = tracker or FakeTracker()
-    return Engine(lambda: camera, lambda: chosen)
+    return Engine(lambda: camera, lambda: chosen, controller or fake_controller())
 
 
 def wait_until(condition: Callable[[], bool], seconds: float = 5.0) -> None:

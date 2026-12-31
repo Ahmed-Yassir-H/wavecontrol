@@ -1,7 +1,7 @@
 """Runs the camera and the hand tracking beside the interface, so the window never freezes.
 
-One thread reads the camera and a second one finds hands. Only the newest picture is kept:
-if the computer is slow, old pictures are skipped instead of building up a delay.
+One thread reads the camera and a second one finds hands and gestures. Only the newest
+picture is kept: if the computer is slow, old ones are skipped instead of building up a delay.
 Pictures only ever live in memory.
 """
 
@@ -18,6 +18,7 @@ import cv2
 import numpy as np
 
 from wavecontrol.camera import Camera, CameraError, Image
+from wavecontrol.control import Controller, Status
 from wavecontrol.tracking import Hand, HandTracker, ModelError
 
 log = logging.getLogger(__name__)
@@ -41,13 +42,14 @@ class Result:
 
     picture: Image
     hands: tuple[Hand, ...]
+    status: Status
     brightness: float
     captured_at: float
     finished_at: float
 
     @property
     def delay(self) -> float:
-        """Seconds between receiving the picture and knowing where the hands are."""
+        """Seconds between receiving the picture and knowing the gesture."""
         return self.finished_at - self.captured_at
 
     @property
@@ -70,6 +72,10 @@ class SpeedMeter:
     def add(self, result: Result) -> None:
         self._results.append((result.finished_at, result.delay))
 
+    @property
+    def is_full(self) -> bool:
+        return len(self._results) == self._results.maxlen
+
     def speed(self) -> Speed | None:
         if len(self._results) < 2:
             return None
@@ -84,10 +90,14 @@ class _Session:
     """One period with the camera on. A new one is made each time, so nothing old is left over."""
 
     def __init__(
-        self, open_camera: Callable[[], Camera], make_tracker: Callable[[], HandTracker]
+        self,
+        open_camera: Callable[[], Camera],
+        make_tracker: Callable[[], HandTracker],
+        controller: Controller,
     ) -> None:
         self._open_camera = open_camera
         self._make_tracker = make_tracker
+        self._controller = controller
         self._stop = threading.Event()
         self._news = threading.Condition()
         self._waiting: tuple[float, Image] | None = None
@@ -178,7 +188,11 @@ class _Session:
                 hands = tracker.find_hands(rgb, milliseconds)
                 # Every 8th dot is enough to judge the light.
                 brightness = float(rgb[::8, ::8].mean())
-                self.latest = Result(rgb, hands, brightness, captured_at, time.perf_counter())
+                height, width = rgb.shape[:2]
+                status = self._controller.update(captured_at, hands, width / height)
+                self.latest = Result(
+                    rgb, hands, status, brightness, captured_at, time.perf_counter()
+                )
         except ModelError as error:
             self._fail(str(error))
         except Exception:
@@ -187,6 +201,8 @@ class _Session:
         finally:
             if tracker is not None:
                 tracker.close()
+            # Hides the pointer and forgets half-finished gestures.
+            self._controller.reset()
             self.request_stop()
 
 
@@ -194,10 +210,14 @@ class Engine:
     """Turns the camera and the hand tracking on and off."""
 
     def __init__(
-        self, open_camera: Callable[[], Camera], make_tracker: Callable[[], HandTracker]
+        self,
+        open_camera: Callable[[], Camera],
+        make_tracker: Callable[[], HandTracker],
+        controller: Controller,
     ) -> None:
         self._open_camera = open_camera
         self._make_tracker = make_tracker
+        self.controller = controller
         self._session: _Session | None = None
 
     @property
@@ -218,7 +238,7 @@ class Engine:
 
     def start(self) -> None:
         if self.state is State.OFF:
-            self._session = _Session(self._open_camera, self._make_tracker)
+            self._session = _Session(self._open_camera, self._make_tracker, self.controller)
 
     def request_stop(self) -> None:
         """Ask the camera to stop, without waiting for it."""

@@ -36,7 +36,9 @@ def main() -> None:
     import cv2
     from PySide6.QtWidgets import QApplication
 
+    from wavecontrol.actions import PracticeLog
     from wavecontrol.camera import Image
+    from wavecontrol.control import Controller
     from wavecontrol.engine import Engine, State
     from wavecontrol.tracking import MediaPipeTracker
     from wavecontrol.ui.main_window import MainWindow
@@ -57,9 +59,10 @@ def main() -> None:
             pass
 
     camera = NoiseCamera()
+    practice = PracticeLog()
     app = QApplication([])
-    engine = Engine(lambda: camera, MediaPipeTracker)
-    window = MainWindow(engine)
+    engine = Engine(lambda: camera, MediaPipeTracker, Controller(practice))
+    window = MainWindow(engine, practice)
     window.show()
     me = psutil.Process()
     connections: set[str] = set()

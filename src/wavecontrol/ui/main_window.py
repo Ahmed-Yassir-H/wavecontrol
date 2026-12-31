@@ -1,10 +1,22 @@
-"""The main window: camera status, live preview and one button."""
+"""The main window: camera status, mode, live preview, and what the gestures do."""
 
 from PySide6.QtCore import QTimer
 from PySide6.QtGui import QCloseEvent
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QMainWindow, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (
+    QComboBox,
+    QHBoxLayout,
+    QLabel,
+    QMainWindow,
+    QProgressBar,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
+)
 
+from wavecontrol.actions import PracticeLog
+from wavecontrol.control import Mode, Status
 from wavecontrol.engine import Engine, Result, SpeedMeter, State
+from wavecontrol.gestures import Gesture
 from wavecontrol.ui.preview import Preview
 
 STATUS = {
@@ -13,36 +25,77 @@ STATUS = {
     State.ON: "Camera on",
     State.STOPPING: "Camera turning off...",
 }
+GESTURES = {
+    Gesture.SWIPE_RIGHT: "Swipe right",
+    Gesture.SWIPE_LEFT: "Swipe left",
+    Gesture.OPEN_PALM: "Open palm",
+    Gesture.PINCH: "Pinch",
+    Gesture.POINT: "Point",
+    Gesture.FIST: "Fist",
+}
+MODES = {Mode.SLIDES: "Slides", Mode.MUSIC: "Music", Mode.OFF: "Off"}
+PRIVACY = "Pictures stay in memory. Nothing is saved or sent."
 DARK = "It is quite dark. Turn on a light, or face a window, so your hand is easier to see."
-STATUS_STYLE = "font-weight: 600; padding: 4px 12px; border-radius: 12px; "
+SLOW = "The camera is slow, which makes swipes harder to see. More light usually helps."
+SLOW_BELOW = 20
+STATUS_STYLE = "font-weight: 600; padding: 4px 12px; border-radius: 12px; color: white; "
+# How long a swipe stays on screen, in pictures of the timer (15 ms each).
+SHOW_SWIPE_FOR = 50
 
 
 class MainWindow(QMainWindow):
-    def __init__(self, engine: Engine) -> None:
+    def __init__(self, engine: Engine, practice: PracticeLog) -> None:
         super().__init__()
         self._engine = engine
+        self._practice = practice
         self._meter = SpeedMeter()
         self._last: Result | None = None
         self._shown_state: State | None = None
+        self._shown_mode: Mode | None = None
+        self._keep_swipe = 0
         self.setWindowTitle("WaveControl")
-        self.resize(760, 640)
+        self.resize(760, 720)
 
         self.camera_status = QLabel()
         self.camera_status.setAccessibleName("Camera status")
+        self.mode = QComboBox()
+        self.mode.setAccessibleName("Mode")
+        for mode, name in MODES.items():
+            self.mode.addItem(name, mode)
+        self.mode.setCurrentIndex(self.mode.findData(engine.controller.mode))
+        self.mode.currentIndexChanged.connect(self._change_mode)
         self.button = QPushButton()
         self.button.setMinimumHeight(36)
         self.button.clicked.connect(self._switch_camera)
         self.preview = Preview()
-        self.details = QLabel("Pictures stay in memory. Nothing is saved or sent.")
+
+        self.gesture = QLabel()
+        self.gesture.setAccessibleName("Detected gesture")
+        self.gesture.setStyleSheet("font-size: 18px; font-weight: 600;")
+        self.hold = QProgressBar()
+        self.hold.setAccessibleName("How long the gesture has been held")
+        self.hold.setRange(0, 100)
+        self.hold.setTextVisible(False)
+        self.hold.setFixedWidth(200)
+        self.practice = QLabel()
+        self.practice.setAccessibleName("Practice actions")
+        self.details = QLabel(PRIVACY)
         self.details.setWordWrap(True)
 
         top = QHBoxLayout()
         top.addWidget(self.camera_status)
         top.addStretch()
+        top.addWidget(QLabel("Mode"))
+        top.addWidget(self.mode)
         top.addWidget(self.button)
+        middle = QHBoxLayout()
+        middle.addWidget(self.gesture, stretch=1)
+        middle.addWidget(self.hold)
         layout = QVBoxLayout()
         layout.addLayout(top)
         layout.addWidget(self.preview, stretch=1)
+        layout.addLayout(middle)
+        layout.addWidget(self.practice)
         layout.addWidget(self.details)
         page = QWidget()
         page.setLayout(layout)
@@ -63,44 +116,79 @@ class MainWindow(QMainWindow):
             self._engine.request_stop()
         self.refresh()
 
+    def _change_mode(self) -> None:
+        mode = Mode(self.mode.currentData())
+        self._engine.controller.mode = mode
+        if mode is Mode.OFF:
+            self._engine.request_stop()  # Off means that the camera is off too.
+        self.refresh()
+
     def refresh(self) -> None:
-        state = self._engine.state
-        if state is not self._shown_state:
-            self._show_state(state)
+        state, mode = self._engine.state, self._engine.controller.mode
+        if state is not self._shown_state or mode is not self._shown_mode:
+            self._show_state(state, mode)
+        self.practice.setText(
+            "Practice only, nothing on your computer changes:  "
+            + ("  >  ".join(self._practice.lines) or "no actions yet")
+        )
         result = self._engine.latest
         if state is State.ON and result is not None:
+            self._keep_swipe = max(0, self._keep_swipe - 1)
             if result is not self._last:
                 self._last = result
                 self._meter.add(result)
                 self.preview.show_result(result)
+                self._show_gesture(result.status)
                 self.details.setText(self._describe(result))
         else:
             self._last = None
+            self.gesture.setText("")
+            self.hold.setValue(0)
             self.preview.show_message(self._engine.error or STATUS[state])
 
-    def _show_state(self, state: State) -> None:
-        self._shown_state = state
+    def _show_state(self, state: State, mode: Mode) -> None:
+        self._shown_state, self._shown_mode = state, mode
         self.camera_status.setText(STATUS[state])
-        colours = (
-            "background: #2E3338; color: white;"
-            if state is State.OFF
-            else "background: #B42318; color: white;"
-        )
-        self.camera_status.setStyleSheet(STATUS_STYLE + colours)
+        colour = "#2E3338" if state is State.OFF else "#B42318"
+        self.camera_status.setStyleSheet(f"{STATUS_STYLE} background: {colour};")
         self.button.setText("Turn camera on" if state is State.OFF else "Turn camera off")
-        self.button.setEnabled(state is not State.STOPPING)
+        self.button.setEnabled(
+            state is not State.STOPPING and not (state is State.OFF and mode is Mode.OFF)
+        )
         if state is State.OFF:
-            self.details.setText("Pictures stay in memory. Nothing is saved or sent.")
+            self.details.setText(
+                "Choose Slides or Music to use gestures." if mode is Mode.OFF else PRIVACY
+            )
+
+    def _show_gesture(self, status: Status) -> None:
+        is_swipe = status.gesture in (Gesture.SWIPE_LEFT, Gesture.SWIPE_RIGHT)
+        if is_swipe:
+            self._keep_swipe = SHOW_SWIPE_FOR
+        elif self._keep_swipe:
+            return  # A swipe is over in an instant, so its name stays for a moment.
+        self.hold.setValue(round(status.hold * 100))
+        if status.gesture is None:
+            text = "No gesture"
+        elif is_swipe:
+            text = GESTURES[status.gesture]
+        else:
+            text = f"{GESTURES[status.gesture]}, {status.confidence:.0%} sure"
+        if not status.enabled:
+            text = f"Gestures are off. Hold a fist to turn them on.  {text}"
+        self.gesture.setText(text)
 
     def _describe(self, result: Result) -> str:
         count = len(result.hands)
-        parts = [{0: "No hand in view", 1: "1 hand"}.get(count, f"{count} hands")]
+        parts = [{0: "No hand in view", 1: "1 hand"}.get(count, f"{count} hands, using one")]
         speed = self._meter.speed()
+        advice = DARK if result.is_dark else ""
         if speed:
             parts.append(f"{speed.frames_per_second:.0f} pictures per second")
             parts.append(f"{speed.delay * 1000:.0f} ms delay")
+            if not advice and self._meter.is_full and speed.frames_per_second < SLOW_BELOW:
+                advice = SLOW
         text = "  |  ".join(parts)
-        return f"{text}\n{DARK}" if result.is_dark else text
+        return f"{text}\n{advice}" if advice else text
 
     def closeEvent(self, event: QCloseEvent) -> None:
         """Closing the window always releases the camera."""
