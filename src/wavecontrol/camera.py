@@ -7,6 +7,8 @@ import cv2
 import numpy as np
 from numpy.typing import NDArray
 
+from wavecontrol import low_light
+
 Image = NDArray[np.uint8]
 
 
@@ -43,13 +45,20 @@ class Webcam:
         self._capture.set(cv2.CAP_PROP_FRAME_HEIGHT, height)
         # Keep one picture waiting at most, so the preview does not lag behind.
         self._capture.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+        self._low_light = low_light.for_camera(number)
+        if self._low_light:
+            self._low_light.keep_fast()
 
     def read(self) -> Image | None:
         worked, picture = self._capture.read()
         return np.asarray(picture, dtype=np.uint8) if worked else None
 
     def release(self) -> None:
-        self._capture.release()
+        try:
+            if self._low_light:
+                self._low_light.put_back()
+        finally:
+            self._capture.release()
 
 
 def access_is_denied() -> bool:

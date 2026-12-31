@@ -12,7 +12,7 @@ def the_real_computer_is_out_of_reach(monkeypatch: pytest.MonkeyPatch) -> None:
     """No test may press real keys, change the real volume or register a real shortcut."""
     if sys.platform != "win32":
         return
-    from wavecontrol import windows
+    from wavecontrol import low_light, windows
 
     class Forbidden:
         def __getattr__(self, name: str) -> None:
@@ -23,4 +23,8 @@ def the_real_computer_is_out_of_reach(monkeypatch: pytest.MonkeyPatch) -> None:
     def no_system(self: object) -> None:
         raise AssertionError("a test tried to use the real computer")
 
+    def no_setting(self: object, number: int) -> None:
+        raise AssertionError("a test tried to change the real camera setting")
+
     monkeypatch.setattr(windows.WindowsSystem, "__init__", no_system)
+    monkeypatch.setattr(low_light.DirectShowSetting, "__init__", no_setting)

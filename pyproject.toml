@@ -64,6 +64,11 @@ module = ["comtypes.*"]
 follow_imports = "skip"
 ignore_missing_imports = true
 
+# Its classes describe Windows parts, and the library behind them has no type information.
+[[tool.mypy.overrides]]
+module = ["wavecontrol.low_light"]
+disallow_subclassing_any = false
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["scripts", "tests"]
