@@ -9,7 +9,7 @@ from wavecontrol.actions import Action, ActionPerformer, Command
 from wavecontrol.gestures import SHAPES, Gesture, Reading, distance
 from wavecontrol.main_hand import MainHand
 from wavecontrol.smoothing import Smooth, SteadyPointer
-from wavecontrol.swipes import SWIPE_DISTANCE, SwipeDetector
+from wavecontrol.swipes import SWIPE_DISTANCE, Swipe, SwipeDetector
 from wavecontrol.tracking import Hand
 
 
@@ -51,9 +51,11 @@ class Limits:
     point_hold: float = 0.3
     palm_cooldown: float = 1.5
     fist_cooldown: float = 2.0
-    swipe_cooldown: float = 1.0
-    # Moving the hand back after a swipe looks like a swipe the other way.
-    swipe_back_cooldown: float = 2.0
+    swipe_cooldown: float = 1.2
+    # Moving the hand back after a swipe looks like a swipe the other way. It only counts if the
+    # hand has clearly rested first.
+    swipe_back_cooldown: float = 3.0
+    rest_before_swipe_back: float = 0.4
     # People rest an open hand between swipes. That must not count as play/pause.
     palm_after_swipe: float = 4.0
     # Shortest time between any two different actions.
@@ -178,6 +180,7 @@ class Controller:
         }
         self._last_time: float | None = None
         self._not_before: dict[Gesture, float] = {}
+        self._last_swipe: tuple[Gesture, float] | None = None
         self._quiet_until = float("-inf")
         self._forget_hand()
 
@@ -203,6 +206,7 @@ class Controller:
         self._enabled = True
         self._last_time = None
         self._not_before.clear()
+        self._last_swipe = None
         self._quiet_until = float("-inf")
 
     def update(self, time: float, hands: tuple[Hand, ...], aspect: float) -> Status:
@@ -237,8 +241,9 @@ class Controller:
         if swipe:
             return self._after_swipe(time, swipe)
         if progress[Gesture.OPEN_PALM] >= 1:
-            fired = self._fire(time, Gesture.OPEN_PALM, self._limits.palm_cooldown)
+            fired = self._fire(time, Gesture.OPEN_PALM)
             if fired:
+                self._not_before[Gesture.OPEN_PALM] = time + self._limits.palm_cooldown
                 self._holds[Gesture.OPEN_PALM].wait_for_release()
                 return Status(True, Gesture.OPEN_PALM, confidence, 1.0, fired)
         changed = self._update_volume(time, passed, reading, progress[Gesture.PINCH])
@@ -275,25 +280,33 @@ class Controller:
         self._hide_pointer()
         return Status(self._enabled, Gesture.FIST, confidence, 1.0, switched=True)
 
-    def _fire(self, time: float, gesture: Gesture, cooldown: float) -> Command | None:
+    def _fire(self, time: float, gesture: Gesture) -> Command | None:
         """Perform the gesture's action, unless a cooldown forbids it."""
         action = self._map[self._mode_in_use].get(gesture)
         if action is None or time < max(self._quiet_until, self._not_before.get(gesture, time)):
             return None
         command = Command(action)
         self._performer.perform(command)
-        self._not_before[gesture] = time + cooldown
         self._quiet_until = time + self._limits.between_actions
         return command
 
-    def _after_swipe(self, time: float, swipe: Gesture) -> Status:
-        fired = self._fire(time, swipe, self._limits.swipe_cooldown)
+    def _after_swipe(self, time: float, swipe: Swipe) -> Status:
+        limits = self._limits
+        came_back = (
+            self._last_swipe is not None
+            and self._last_swipe[0] is not swipe.gesture
+            and time - self._last_swipe[1] < limits.swipe_back_cooldown
+            and swipe.rest < limits.rest_before_swipe_back
+        )
+        fired = None if came_back else self._fire(time, swipe.gesture)
         if fired:
-            back = Gesture.SWIPE_LEFT if swipe is Gesture.SWIPE_RIGHT else Gesture.SWIPE_RIGHT
-            self._not_before[back] = time + self._limits.swipe_back_cooldown
-            self._not_before[Gesture.OPEN_PALM] = time + self._limits.palm_after_swipe
+            self._last_swipe = (swipe.gesture, time)
+            # One cooldown for both directions.
+            for gesture in (Gesture.SWIPE_LEFT, Gesture.SWIPE_RIGHT):
+                self._not_before[gesture] = time + limits.swipe_cooldown
+            self._not_before[Gesture.OPEN_PALM] = time + limits.palm_after_swipe
             self._holds[Gesture.OPEN_PALM].wait_for_release()
-        return Status(True, swipe, 1.0, 1.0, fired)
+        return Status(True, swipe.gesture, 1.0, 1.0, fired)
 
     def _update_volume(
         self, time: float, passed: float, reading: Reading | None, hold: float

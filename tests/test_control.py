@@ -43,6 +43,40 @@ def test_swipe_counts_when_the_fast_hand_vanishes(fps: int) -> None:
     assert stage.fired == [Action.NEXT_SLIDE]
 
 
+@pytest.mark.parametrize("fps", [15, 30])
+def test_raising_the_hand_and_swiping_in_one_movement(fps: int) -> None:
+    stage = Stage(fps)
+    stage.play(0.4, lambda t: (make_hand("palm", 0.35, 0.8 - 0.75 * t),))
+    stage.play(0.4, lambda t: (make_hand("palm", 0.35 + 0.9 * t, 0.5),))
+    assert stage.fired == [Action.NEXT_SLIDE]
+
+
+def test_moving_back_counts_after_a_clear_rest() -> None:
+    stage = Stage()
+    stage.swipe(0.35, 0.7)
+    stage.hold(1, "palm", 0.7)
+    stage.swipe(0.7, 0.35, rest=0.3)
+    assert stage.fired == [Action.NEXT_SLIDE, Action.PREVIOUS_SLIDE]
+
+
+@pytest.mark.parametrize("fps", [15, 30])
+def test_big_swipes_with_the_hand_always_in_view(fps: int) -> None:
+    """Swipe right, bring the hand back, and swipe right again, without lowering it."""
+    stage = Stage(fps)
+
+    def x(t: float) -> float:
+        t %= 1.8
+        if t < 0.35:
+            return 0.3 + 0.45 * t / 0.35
+        if t < 0.65:
+            return 0.75
+        return max(0.3, 0.75 - 0.45 * (t - 0.65) / 0.7)
+
+    stage.hold(0.5, "palm", 0.3)
+    stage.play(5.3, lambda t: (make_hand("palm", x(t)),))
+    assert stage.fired == [Action.NEXT_SLIDE] * 3
+
+
 def test_a_resting_hand_that_vanishes_is_not_a_swipe() -> None:
     stage = Stage()
     stage.hold(0.6, "palm")

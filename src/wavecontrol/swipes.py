@@ -1,8 +1,11 @@
 """Notices a swipe: an open hand rests for a moment, then moves fast and straight sideways.
 
 The rest is what separates a swipe from everyday movement. A hand that enters the picture is
-already moving, so it does not count. In a wave the hand pauses for an instant at each side, so
-right after a big move the other way, a longer rest is needed.
+already moving sideways, so it does not count.
+
+A wave also rests for an instant at each side. In our recordings waves were 0.7 to 1.3 palms wide
+and turned every 0.3 seconds, while most swipes were 1.4 to 3.7 palms and turned every 0.8. So right
+after a turn only a big movement counts, and nothing counts while the hand keeps turning.
 """
 
 from collections import deque
@@ -17,6 +20,9 @@ REST_SECONDS = 0.1
 REST_AFTER_TURNING = 0.2  # At 0.15, real and made-up waves started to count as swipes.
 TURNED_WITHIN = 1.0  # Seconds before the swipe.
 TURNED_DISTANCE = 0.5
+DISTANCE_AFTER_TURNING = 1.6  # Times the normal distance.
+WAVING_WITHIN = 1.15  # Two turns within this many seconds are a wave.
+WAVING_DISTANCE = 0.4
 SWIPE_WITHIN = 0.9  # Seconds from the end of the rest.
 SWIPE_DISTANCE = 1.0
 SWIPE_SPEED = 3.3
@@ -37,6 +43,12 @@ class _Place:
     fingers_open: bool
 
 
+@dataclass(frozen=True)
+class Swipe:
+    gesture: Gesture
+    rest: float  # How long the hand rested before it, in seconds.
+
+
 class SwipeDetector:
     def __init__(self, distance: float = SWIPE_DISTANCE) -> None:
         self._distance = distance
@@ -50,7 +62,7 @@ class SwipeDetector:
         self._slow_since = None
         self._rested_at = None
 
-    def update(self, time: float, reading: Reading | None) -> Gesture | None:
+    def update(self, time: float, reading: Reading | None) -> Swipe | None:
         if self._places and time - self._places[-1].time > LONGEST_GAP:
             self.reset()
         if reading is None:
@@ -65,7 +77,8 @@ class SwipeDetector:
         before = self._shortly_before(now)
         if before is None:
             return None
-        moved = ((now.x - before.x) ** 2 + (now.y - before.y) ** 2) ** 0.5
+        # Only sideways, because people raise the hand and swipe in one flowing movement.
+        moved = abs(now.x - before.x)
         if moved / (time - before.time) / now.size < RESTING_BELOW:
             if self._slow_since is None:
                 self._slow_since = before.time
@@ -80,7 +93,7 @@ class SwipeDetector:
         earlier = (p for p in reversed(self._places) if now.time - p.time >= SPEED_OVER)
         return next(earlier, None)
 
-    def _judge(self, now: _Place, share: float) -> Gesture | None:
+    def _judge(self, now: _Place, share: float) -> Swipe | None:
         """Is the movement since the last rest a swipe? Share scales the distance it needs."""
         before = self._shortly_before(now)
         if before is None or self._rested_at is None or now.time - self._rested_at > SWIPE_WITHIN:
@@ -93,19 +106,25 @@ class SwipeDetector:
         speed = abs(now.x - before.x) / (now.time - before.time) / size
         # The hand must be open when it starts. Later, blur can hide the fingers.
         first_half = path[: (len(path) + 1) // 2]
+        needed = self._distance * share
+        if self._rest_length < REST_AFTER_TURNING and self._turned(path[0], across):
+            if self._is_waving(path[0]):
+                return None
+            needed = self._distance * DISTANCE_AFTER_TURNING
         is_swipe = (
-            abs(across) >= self._distance * share * size
+            abs(across) >= needed * size
             and speed >= SWIPE_SPEED
             and abs(down) <= 0.6 * abs(across)
             and travelled <= 1.15 * abs(across)  # Straight, without turning back.
             and all(p.fingers_open for p in first_half)
         )
-        if not is_swipe or (
-            self._rest_length < REST_AFTER_TURNING and self._turned(path[0], across)
-        ):
+        if not is_swipe:
             return None
-        self.reset()
-        return Gesture.SWIPE_RIGHT if across > 0 else Gesture.SWIPE_LEFT
+        rest = self._rest_length
+        # The places are kept, because the next movement may show that this was a wave.
+        self._rested_at = None
+        self._slow_since = None
+        return Swipe(Gesture.SWIPE_RIGHT if across > 0 else Gesture.SWIPE_LEFT, rest)
 
     def _turned(self, start: _Place, across: float) -> bool:
         """Did the hand just make a big move the other way, before turning into this one?"""
@@ -114,3 +133,21 @@ class SwipeDetector:
         turning_point = min(recent, key=lambda p: p.x * direction)
         earlier = [p.x * direction for p in recent if p.time <= turning_point.time]
         return max(earlier) - turning_point.x * direction > TURNED_DISTANCE * start.size
+
+    def _is_waving(self, start: _Place) -> bool:
+        """Did the hand turn at least twice shortly before this movement?"""
+        smallest = WAVING_DISTANCE * start.size
+        places = [p for p in self._places if p.time <= start.time]
+        turns: list[float] = []
+        furthest, direction = places[0], 0
+        for place in places[1:]:
+            moved = place.x - furthest.x
+            if direction == 0:
+                if abs(moved) > smallest:
+                    direction, furthest = (1 if moved > 0 else -1), place
+            elif moved * direction > 0:
+                furthest = place
+            elif abs(moved) > smallest:
+                turns.append(furthest.time)
+                direction, furthest = -direction, place
+        return sum(start.time - turn <= WAVING_WITHIN for turn in turns) >= 2
