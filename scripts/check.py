@@ -19,7 +19,9 @@ CHECKS = {
     "Format": python("ruff", "format", "--check", "."),
     "Types": python("mypy"),
     "Personal data": [sys.executable, "scripts/check_private.py"],
-    "Tests": python("pytest", "-q"),
+    # Run beside the other tests to save time.
+    "Privacy tests": python("pytest", "-q", "tests/test_privacy.py"),
+    "Other tests": python("pytest", "-q", "--ignore=tests/test_privacy.py"),
 }
 
 
@@ -28,7 +30,7 @@ def run(name: str) -> bool:
     result = subprocess.run(CHECKS[name], cwd=ROOT, capture_output=True, check=False)
     passed = result.returncode == 0
     lines = [f"{'PASS' if passed else 'FAIL'}  {name} ({time.monotonic() - start:.1f}s)"]
-    if not passed or name == "Tests":
+    if not passed or name.endswith("tests"):
         lines.append((result.stdout + result.stderr).decode("utf-8", errors="replace").strip())
     # Some Windows consoles cannot show every symbol that the tools print.
     encoding = sys.stdout.encoding or "utf-8"
