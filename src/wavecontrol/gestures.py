@@ -42,6 +42,7 @@ class Reading:
     still_pinched: bool  # A looser check, for a pinch that has already started.
     fingers_open: bool
     pointing_at: tuple[float, float]  # Index fingertip, from 0 to 1 across the picture.
+    hand: Hand
 
 
 def rises(value: float, low: float, high: float) -> float:
@@ -112,6 +113,7 @@ def read_hand(hand: Hand, aspect: float) -> Reading:
         still_pinched=gap < 0.5 and index > 0.9 and pinch_others > 0.5,
         fingers_open=min(reach) > 1.1,
         pointing_at=(tip.x, tip.y),
+        hand=hand,
     )
 
 

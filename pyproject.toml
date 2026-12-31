@@ -55,7 +55,7 @@ platform = "win32"
 files = ["src", "tests", "scripts"]
 
 [[tool.mypy.overrides]]
-module = ["mediapipe.*", "pycaw.*"]
+module = ["mediapipe.*", "pycaw.*", "sklearn.*"]
 ignore_missing_imports = true
 
 # Only installed on Windows. Skipped, so that the check gives the same result everywhere.

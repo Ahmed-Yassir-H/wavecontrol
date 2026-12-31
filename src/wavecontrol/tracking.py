@@ -21,6 +21,9 @@ BONES: tuple[tuple[int, int], ...] = (
 )
 
 
+Side = Literal["left", "right"]
+
+
 @dataclass(frozen=True)
 class Point:
     """x and y run from 0 to 1 across the picture. A smaller z is closer to the camera."""
@@ -33,7 +36,7 @@ class Point:
 @dataclass(frozen=True)
 class Hand:
     points: tuple[Point, ...]
-    side: Literal["left", "right"]
+    side: Side
     # How sure the model is that it is a left or a right hand, from 0 to 1.
     side_confidence: float
 
@@ -52,7 +55,7 @@ class ModelError(Exception):
     """The hand model is missing or is not the right file."""
 
 
-def real_side(label: str) -> Literal["left", "right"]:
+def real_side(label: str) -> Side:
     """MediaPipe names the hand as if the picture were not mirrored, so the names swap here.
 
     Checked with a real webcam: a raised right hand was called "Left" in every picture.

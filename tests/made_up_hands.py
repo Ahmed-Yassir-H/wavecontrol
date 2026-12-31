@@ -11,7 +11,7 @@ from wavecontrol.tracking import Hand, Point
 
 ASPECT = 4 / 3
 Place = tuple[float, float]
-Shape = Literal["palm", "fist", "point", "pinch", "half", "cup", "edge"]
+Shape = Literal["palm", "fist", "point", "pinch", "half", "cup", "edge", "peace", "horns"]
 
 # A right hand with the palm to the camera. The wrist is 0,0 and the middle knuckle is 1 away.
 KNUCKLES: tuple[Place, ...] = ((-0.33, 0.93), (-0.08, 1.0), (0.18, 0.95), (0.42, 0.82))
@@ -39,13 +39,16 @@ def make_hand(
     shake: random.Random | None = None,
 ) -> Hand:
     """x and y are the middle of the palm, from 0 to 1. Tilt is in degrees."""
-    thumb = THUMB_IN if shape in ("fist", "half") else THUMB_OUT
+    thumb = THUMB_IN if shape in ("fist", "half", "peace", "horns") else THUMB_OUT
     if shape in ("palm", "edge"):
         fingers = [finger(k, STRAIGHT) for k in KNUCKLES]
     elif shape == "fist":
         fingers = [finger(k, CURLED) for k in KNUCKLES]
     elif shape == "half":  # Relaxed, as when typing or touching the face.
         fingers = [finger(k, HALF) for k in KNUCKLES]
+    elif shape in ("peace", "horns"):  # Not built in, so they can be custom gestures.
+        up = (0, 1) if shape == "peace" else (0, 3)
+        fingers = [finger(k, STRAIGHT if i in up else CURLED) for i, k in enumerate(KNUCKLES)]
     elif shape == "cup":  # Around a cup: the fingers go sideways and the thumb is near them.
         fingers = [finger(k, STRAIGHT, (0.97, 0.2)) for k in KNUCKLES]
         tip = fingers[0][3]

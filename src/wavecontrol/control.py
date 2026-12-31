@@ -1,16 +1,17 @@
 """Decides when a gesture may trigger an action. This is where accidents are prevented."""
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
 from math import dist
+from typing import Protocol
 
 from wavecontrol.actions import Action, ActionPerformer, Command
 from wavecontrol.gestures import SHAPES, Gesture, Reading, distance
-from wavecontrol.main_hand import MainHand
+from wavecontrol.main_hand import SMALLEST, MainHand
 from wavecontrol.smoothing import Smooth, SteadyPointer
 from wavecontrol.swipes import Swipe, SwipeDetector, SwipeRules
-from wavecontrol.tracking import Hand
+from wavecontrol.tracking import Hand, Side
 
 
 class Mode(StrEnum):
@@ -19,7 +20,8 @@ class Mode(StrEnum):
     OFF = "off"
 
 
-GestureMap = Mapping[Mode, Mapping[Gesture, Action]]
+# Custom gestures have names such as custom-3.
+GestureMap = Mapping[Mode, Mapping[str, Action]]
 
 # A held fist is not listed: it always turns the gestures on and off.
 DEFAULT_MAP: GestureMap = {
@@ -47,10 +49,12 @@ class Limits:
     confidence: float = 0.6
     palm_hold: float = 1.0
     fist_hold: float = 1.0
+    custom_hold: float = 0.7
     pinch_hold: float = 0.3
     point_hold: float = 0.3
     palm_cooldown: float = 1.5
     fist_cooldown: float = 2.0
+    custom_cooldown: float = 1.5
     swipe_cooldown: float = 1.2
     # Moving the hand back after a swipe looks like a swipe the other way. It only counts if the
     # hand has clearly rested first.
@@ -129,12 +133,31 @@ class Hold:
         return min(1.0, progress)
 
 
+class CustomShapes(Protocol):
+    """Recognises the user's own gestures: see custom.py."""
+
+    def find(self, hand: Hand, aspect: float) -> tuple[str | None, float]:
+        """The number of the gesture and how sure this is, from 0 to 1."""
+        ...
+
+
+@dataclass(frozen=True)
+class Setup:
+    """Everything the user can change about how gestures are understood."""
+
+    limits: Limits = field(default_factory=Limits)
+    gesture_map: GestureMap = field(default_factory=lambda: DEFAULT_MAP)
+    side: Side | None = None
+    smallest_hand: float = SMALLEST
+    custom: CustomShapes | None = None
+
+
 @dataclass(frozen=True)
 class Status:
     """What the interface shows."""
 
     enabled: bool = True
-    gesture: Gesture | None = None
+    gesture: str | None = None  # A Gesture, or the number of a custom one.
     confidence: float = 0.0
     hold: float = 0.0
     fired: Command | None = None
@@ -164,30 +187,46 @@ class Controller:
         limits: Limits | None = None,
         gesture_map: GestureMap = DEFAULT_MAP,
     ) -> None:
-        self._performer = performer
-        self._limits = limits or Limits()
-        self._map = gesture_map
+        self._real = performer
+        # While this is set, for example during practice, commands go here instead.
+        self.instead: ActionPerformer | None = None
+        # Called with every gesture that did something, so that no short one is overlooked.
+        self.when_done: Callable[[str], None] | None = None
+        self.wake = False  # Set this to turn gestures on again without a fist.
         self.mode = mode  # The interface may change this at any time.
         self._mode_in_use = mode
         self._enabled = True
-        self._main_hand = MainHand()
-        self._swipes = SwipeDetector(self._limits.swipes)
-        self._holds = {
-            Gesture.OPEN_PALM: Hold(self._limits.palm_hold, PALM_DRIFT),
-            Gesture.FIST: Hold(self._limits.fist_hold, FIST_DRIFT),
-            Gesture.PINCH: Hold(self._limits.pinch_hold),
-            Gesture.POINT: Hold(self._limits.point_hold),
-        }
         self._last_time: float | None = None
-        self._not_before: dict[Gesture, float] = {}
+        self._not_before: dict[str, float] = {}
         self._last_swipe: tuple[Gesture, float] | None = None
         self._quiet_until = float("-inf")
+        self._pointer = _Pointer()
+        self._setup = self.setup = Setup(limits or Limits(), gesture_map)
+        self._use(self._setup)
+
+    def _use(self, setup: Setup) -> None:
+        self._setup = setup
+        self._limits = limits = setup.limits
+        self._map = setup.gesture_map
+        self._main_hand = MainHand(setup.smallest_hand, setup.side)
+        self._swipes = SwipeDetector(limits.swipes)
+        self._holds = {
+            Gesture.OPEN_PALM: Hold(limits.palm_hold, PALM_DRIFT),
+            Gesture.FIST: Hold(limits.fist_hold, FIST_DRIFT),
+            Gesture.PINCH: Hold(limits.pinch_hold),
+            Gesture.POINT: Hold(limits.point_hold),
+        }
+        self._custom_hold = Hold(limits.custom_hold, FIST_DRIFT)
+        self._custom_shape: str | None = None
         self._forget_hand()
+
+    def _perform(self, command: Command) -> None:
+        (self.instead or self._real).perform(command)
 
     def _forget_hand(self) -> None:
         self._main_hand.reset()
         self._swipes.reset()
-        for hold in self._holds.values():
+        for hold in (*self._holds.values(), self._custom_hold):
             hold.reset()
         self._scores = {shape: Smooth(0.06) for shape in SHAPES}
         self._height = Smooth(0.06)
@@ -195,10 +234,10 @@ class Controller:
         self._hide_pointer()
 
     def _hide_pointer(self) -> None:
-        shown = getattr(self, "_pointer", None)
+        was_shown = self._pointer.position is not None
         self._pointer = _Pointer()
-        if shown is not None and shown.position is not None:
-            self._performer.perform(Command(Action.POINTER))
+        if was_shown:
+            self._perform(Command(Action.POINTER))
 
     def reset(self) -> None:
         """Start again, for example when the camera is turned off."""
@@ -211,6 +250,17 @@ class Controller:
 
     def update(self, time: float, hands: tuple[Hand, ...], aspect: float) -> Status:
         """Handle one picture. Time is in seconds and must go up."""
+        if self.wake:
+            self.wake, self._enabled = False, True
+        status = self._handle(time, hands, aspect)
+        did_something = status.fired or status.switched or status.pointer
+        if self.when_done and status.gesture and did_something:
+            self.when_done(status.gesture)
+        return status
+
+    def _handle(self, time: float, hands: tuple[Hand, ...], aspect: float) -> Status:
+        if self.setup is not self._setup:
+            self._use(self.setup)
         mode = self.mode
         paused = self._last_time is not None and time - self._last_time > LONGEST_PAUSE
         if paused or mode is not self._mode_in_use:
@@ -231,6 +281,8 @@ class Controller:
             gesture: hold.update(time, reading if gesture is shape else None)
             for gesture, hold in self._holds.items()
         }
+        custom, custom_sure = self._custom(reading, aspect) if shape is None else (None, 0.0)
+        custom_progress = self._hold_custom(time, reading, custom)
         if progress[Gesture.FIST] >= 1 and time >= self._not_before.get(Gesture.FIST, time):
             return self._switch(time, confidence)
         if not self._enabled:
@@ -246,8 +298,16 @@ class Controller:
                 self._not_before[Gesture.OPEN_PALM] = time + self._limits.palm_cooldown
                 self._holds[Gesture.OPEN_PALM].wait_for_release()
                 return Status(True, Gesture.OPEN_PALM, confidence, 1.0, fired)
+        if custom and custom_progress >= 1:
+            fired = self._fire(time, custom)
+            if fired:
+                self._not_before[custom] = time + self._limits.custom_cooldown
+                self._custom_hold.wait_for_release()
+            return Status(True, custom, custom_sure, 1.0, fired)
         changed = self._update_volume(time, passed, reading, progress[Gesture.PINCH])
         self._update_pointer(time, reading, progress[Gesture.POINT])
+        if custom:
+            return Status(True, custom, custom_sure, custom_progress)
         return Status(
             True,
             shape,
@@ -256,6 +316,19 @@ class Controller:
             changed,
             pointer=self._pointer.position,
         )
+
+    def _custom(self, reading: Reading | None, aspect: float) -> tuple[str | None, float]:
+        """The built-in gestures come first. Only an unknown shape can be a custom one."""
+        if self._setup.custom is None or reading is None:
+            return None, 0.0
+        number, sure = self._setup.custom.find(reading.hand, aspect)
+        return (number, sure) if sure >= self._limits.confidence else (None, sure)
+
+    def _hold_custom(self, time: float, reading: Reading | None, custom: str | None) -> float:
+        if custom and custom != self._custom_shape:
+            self._custom_hold.reset()  # Another gesture must be held from the start.
+            self._custom_shape = custom
+        return self._custom_hold.update(time, reading if custom else None)
 
     def _best_shape(self, time: float, reading: Reading | None) -> tuple[Gesture | None, float]:
         smooth = {
@@ -280,13 +353,13 @@ class Controller:
         self._hide_pointer()
         return Status(self._enabled, Gesture.FIST, confidence, 1.0, switched=True)
 
-    def _fire(self, time: float, gesture: Gesture) -> Command | None:
+    def _fire(self, time: float, gesture: str) -> Command | None:
         """Perform the gesture's action, unless a cooldown forbids it."""
         action = self._map[self._mode_in_use].get(gesture)
         if action is None or time < max(self._quiet_until, self._not_before.get(gesture, time)):
             return None
         command = Command(action)
-        self._performer.perform(command)
+        self._perform(command)
         self._quiet_until = time + self._limits.between_actions
         return command
 
@@ -329,7 +402,7 @@ class Controller:
         change = round(max(-most, min(most, wanted)), 2)
         volume.sent += change
         command = Command(Action.VOLUME, change=change)
-        self._performer.perform(command)
+        self._perform(command)
         return command
 
     def _update_pointer(self, time: float, reading: Reading | None, hold: float) -> None:
@@ -341,4 +414,4 @@ class Controller:
             return
         x, y = (min(1.0, max(0.0, (v - EDGE) / (1 - 2 * EDGE))) for v in reading.pointing_at)
         self._pointer.position = (self._pointer.x.update(time, x), self._pointer.y.update(time, y))
-        self._performer.perform(Command(Action.POINTER, position=self._pointer.position))
+        self._perform(Command(Action.POINTER, position=self._pointer.position))
