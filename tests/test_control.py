@@ -51,6 +51,21 @@ def test_raising_the_hand_and_swiping_in_one_movement(fps: int) -> None:
     assert stage.fired == [Action.NEXT_SLIDE]
 
 
+@pytest.mark.parametrize("fps", [15, 30])
+@pytest.mark.parametrize(("side", "action"), [(1, Action.NEXT_SLIDE), (-1, Action.PREVIOUS_SLIDE)])
+def test_raising_the_hand_and_swiping_in_one_curve(fps: int, side: int, action: Action) -> None:
+    """The hand drifts sideways while it rises, and never rests."""
+    stage = Stage(fps)
+    start = 0.5 - side * 0.22
+
+    def curve(t: float) -> tuple[float, float]:
+        rise, swipe = min(t, 0.25), max(0.0, t - 0.2)
+        return start + side * (0.12 * rise + 1.1 * swipe), 0.75 - 0.9 * rise
+
+    stage.play(0.55, lambda t: (make_hand("palm", *curve(t)),))
+    assert stage.fired == [action]
+
+
 def test_moving_back_counts_after_a_clear_rest() -> None:
     stage = Stage()
     stage.swipe(0.35, 0.7)

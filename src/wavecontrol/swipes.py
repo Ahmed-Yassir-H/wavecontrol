@@ -77,9 +77,11 @@ class SwipeDetector:
         before = self._shortly_before(now)
         if before is None:
             return None
-        # Only sideways, because people raise the hand and swipe in one flowing movement.
+        # Only sideways, because people raise the hand and swipe in one flowing movement. While the
+        # hand mostly rises, it is still getting ready, even if it already drifts sideways.
         moved = abs(now.x - before.x)
-        if moved / (time - before.time) / now.size < RESTING_BELOW:
+        is_rising = before.y - now.y > moved
+        if is_rising or moved / (time - before.time) / now.size < RESTING_BELOW:
             if self._slow_since is None:
                 self._slow_since = before.time
             if time - self._slow_since >= REST_SECONDS:
