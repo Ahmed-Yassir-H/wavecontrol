@@ -63,7 +63,8 @@ def test_camera_problem_is_shown_and_can_be_retried(qtbot: QtBot) -> None:
     window = open_window(qtbot, Engine(open_camera, FakeTracker))
     click(qtbot, window)
     qtbot.waitUntil(lambda: window.preview.message == "Close other apps")
-    assert window.camera_status.text() == "Camera off"
+    # The message appears first. "Camera off" follows once everything has been released.
+    qtbot.waitUntil(lambda: window.camera_status.text() == "Camera off")
     click(qtbot, window)
     qtbot.waitUntil(lambda: window.preview.result is not None)
     window.close()

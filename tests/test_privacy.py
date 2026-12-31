@@ -40,8 +40,10 @@ def test_mediapipe_has_no_usage_reporting() -> None:
 
 def run_app(folder: Path, *options: str) -> dict[str, Any]:
     script = Path(__file__).with_name("privacy_run.py")
+    # -B stops Python from saving its own cache of program code on the first run. That cache
+    # holds no pictures, and without it the rule can stay simple: no file may be written at all.
     run = subprocess.run(
-        [sys.executable, str(script), *options],
+        [sys.executable, "-B", str(script), *options],
         cwd=folder,
         capture_output=True,
         text=True,
