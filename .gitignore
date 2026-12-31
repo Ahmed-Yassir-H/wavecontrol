@@ -1,0 +1,55 @@
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+
+# Never upload: camera pictures, recorded gestures, volunteer results, logs
+*.jpg
+*.jpeg
+*.png
+*.bmp
+*.webp
+*.gif
+*.avi
+*.mp4
+*.mov
+*.mkv
+!/docs/images/*.png
+!/docs/images/*.gif
+/data/
+/recordings/
+/volunteers/
+/benchmarks/private/
+*.landmarks.json
+*.log
+
+# Models are downloaded by scripts/get_model.py
+/models/
+*.task
+*.tflite
+*.onnx
+*.pkl
+*.joblib
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+
+# Builds
+build/
+dist/
+
+# System and editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
