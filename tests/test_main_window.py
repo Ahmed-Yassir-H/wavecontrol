@@ -1,9 +1,86 @@
+from PySide6.QtCore import Qt
 from pytestqt.qtbot import QtBot
 
+from fakes import FakeCamera, FakeTracker, hand, make_engine
+from wavecontrol.camera import Camera, CameraError
+from wavecontrol.engine import Engine
 from wavecontrol.ui.main_window import MainWindow
 
 
-def test_window_says_the_camera_is_off(qtbot: QtBot) -> None:
-    window = MainWindow()
+def open_window(qtbot: QtBot, engine: Engine) -> MainWindow:
+    window = MainWindow(engine)
     qtbot.addWidget(window)
+    window.show()
+    return window
+
+
+def click(qtbot: QtBot, window: MainWindow) -> None:
+    qtbot.mouseClick(window.button, Qt.MouseButton.LeftButton)  # type: ignore[no-untyped-call]
+
+
+def test_starts_with_the_camera_off(qtbot: QtBot) -> None:
+    camera = FakeCamera()
+    window = open_window(qtbot, make_engine(camera))
+    qtbot.wait(50)
     assert window.camera_status.text() == "Camera off"
+    assert window.preview.result is None
+    assert camera.pictures == 0
+
+
+def test_button_turns_the_camera_on_and_off(qtbot: QtBot) -> None:
+    camera = FakeCamera()
+    window = open_window(qtbot, make_engine(camera, FakeTracker((hand(0.3), hand(0.7)))))
+    click(qtbot, window)
+    qtbot.waitUntil(lambda: window.preview.result is not None)
+    window.grab()  # Draws the picture and both hands.
+    assert window.camera_status.text() == "Camera on"
+    assert "2 hands" in window.details.text()
+
+    click(qtbot, window)
+    qtbot.waitUntil(lambda: window.camera_status.text() == "Camera off")
+    assert camera.released == 1
+    assert window.preview.result is None
+
+
+def test_closing_the_window_releases_the_camera(qtbot: QtBot) -> None:
+    camera = FakeCamera()
+    window = open_window(qtbot, make_engine(camera))
+    click(qtbot, window)
+    qtbot.waitUntil(lambda: window.preview.result is not None)
+    window.close()
+    assert camera.released == 1
+
+
+def test_camera_problem_is_shown_and_can_be_retried(qtbot: QtBot) -> None:
+    camera = FakeCamera()
+    problems = [CameraError("Close other apps")]
+
+    def open_camera() -> Camera:
+        if problems:
+            raise problems.pop()
+        return camera
+
+    window = open_window(qtbot, Engine(open_camera, FakeTracker))
+    click(qtbot, window)
+    qtbot.waitUntil(lambda: window.preview.message == "Close other apps")
+    assert window.camera_status.text() == "Camera off"
+    click(qtbot, window)
+    qtbot.waitUntil(lambda: window.preview.result is not None)
+    window.close()
+
+
+def test_poor_light_gives_advice(qtbot: QtBot) -> None:
+    window = open_window(qtbot, make_engine(FakeCamera(brightness=10)))
+    click(qtbot, window)
+    qtbot.waitUntil(lambda: "dark" in window.details.text())
+    window.close()
+
+
+def test_window_stays_responsive_while_tracking_is_slow(qtbot: QtBot) -> None:
+    window = open_window(qtbot, make_engine(FakeCamera(), FakeTracker(seconds=0.5)))
+    click(qtbot, window)
+    ticks: list[int] = []
+    window._timer.timeout.connect(lambda: ticks.append(1))
+    qtbot.wait(400)
+    assert len(ticks) >= 10
+    window.close()
