@@ -78,7 +78,7 @@ class WindowsSystem:
         import comtypes
         from pycaw.pycaw import AudioUtilities
 
-        comtypes.CoInitialize()  # type: ignore[no-untyped-call]
+        comtypes.CoInitialize()
         self._speakers = AudioUtilities.GetSpeakers
 
     def app_in_front(self) -> str:

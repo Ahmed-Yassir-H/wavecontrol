@@ -667,6 +667,7 @@ name = "wavecontrol"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "comtypes", marker = "sys_platform == 'win32'" },
     { name = "mediapipe" },
     { name = "numpy" },
     { name = "opencv-contrib-python" },
@@ -687,6 +688,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "comtypes", marker = "sys_platform == 'win32'", specifier = ">=1.5.1" },
     { name = "mediapipe", specifier = "==0.10.33" },
     { name = "numpy", specifier = ">=2.6.0" },
     { name = "opencv-contrib-python", specifier = ">=5.1.0.95" },

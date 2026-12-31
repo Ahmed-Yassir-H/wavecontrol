@@ -7,6 +7,7 @@ license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.13,<3.14"
 dependencies = [
+    "comtypes>=1.5.1; sys_platform == 'win32'",
     # Exactly this version. Newer ones send usage reports to Google: see docs/decisions.md.
     "mediapipe==0.10.33",
     "numpy>=2.6.0",
@@ -55,6 +56,12 @@ files = ["src", "tests", "scripts"]
 
 [[tool.mypy.overrides]]
 module = ["mediapipe.*", "pycaw.*"]
+ignore_missing_imports = true
+
+# Only installed on Windows. Skipped, so that the check gives the same result everywhere.
+[[tool.mypy.overrides]]
+module = ["comtypes.*"]
+follow_imports = "skip"
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
