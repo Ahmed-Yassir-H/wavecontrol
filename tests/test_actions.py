@@ -1,6 +1,12 @@
 import pytest
 
-from wavecontrol.actions import Action, RecordingPerformer, parse_action
+from wavecontrol.actions import (
+    Action,
+    Command,
+    PracticeLog,
+    RecordingPerformer,
+    parse_action,
+)
 
 
 def test_the_list_of_actions_is_fixed() -> None:
@@ -30,6 +36,21 @@ def test_anything_else_is_refused(text: object) -> None:
 
 def test_fake_performer_only_writes_actions_down() -> None:
     fake = RecordingPerformer()
-    fake.perform(Action.NEXT_SLIDE)
-    fake.perform(Action.VOLUME)
-    assert fake.performed == [Action.NEXT_SLIDE, Action.VOLUME]
+    fake.perform(Command(Action.NEXT_SLIDE))
+    fake.perform(Command(Action.VOLUME, change=0.1))
+    assert fake.actions == [Action.NEXT_SLIDE, Action.VOLUME]
+
+
+def test_practice_log_shows_the_last_actions_in_words() -> None:
+    log = PracticeLog(length=2)
+    log.perform(Command(Action.PLAY_PAUSE))
+    log.perform(Command(Action.NEXT_TRACK))
+    log.perform(Command(Action.POINTER, position=(0.5, 0.5)))
+    for _ in range(3):
+        log.perform(Command(Action.VOLUME, change=0.05))
+    assert log.lines == ("Next track", "Volume +15%")
+
+
+def test_every_action_has_a_name_in_the_practice_log() -> None:
+    for action in Action:
+        PracticeLog().perform(Command(action))
