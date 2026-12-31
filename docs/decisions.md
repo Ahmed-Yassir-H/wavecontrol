@@ -99,3 +99,29 @@ People raise the hand and swipe in one curve. While the hand mostly moves up, it
 [IPN HandS](https://github.com/GibranBenitez/IPN-hand/blob/master/README_HandS.md) by Benitez-Garcia et al. has hand points for 200 webcam videos of 50 people, including about 200 swipes each way and many natural movements. The licence is CC BY 4.0, and the points come from MediaPipe, like ours. It contains numbers only. We looked at two others: Jester needs an account and is offered for research, and HaGRID is mostly still hand shapes and hundreds of gigabytes.
 
 The rules will be tuned on its training list and measured once on its test list.
+
+## 24. Settings are checked one value at a time
+
+A wrong value is replaced by the normal one, and the rest is kept. Actions are read from the fixed list, so an edited file cannot add one. A damaged file is kept beside the new one, so nothing is lost without a trace. Files are written completely before they replace the old ones.
+
+## 25. Each gesture offers only actions that fit
+
+A pinch gives an amount, so it can only change the volume. Pointing gives a place, so it can only move the laser. All others happen once, and can start any action that happens once. The fist always turns gestures on and off, so there is always a way out.
+
+## 26. Custom gestures: nearest examples, trained again at every start
+
+scikit-learn compares a hand with the five most similar examples. This works with 30 examples, needs no long training, and can say "unknown" when a shape is far from everything. The model is not saved, because the usual file format for models can run hidden code when it is opened. Training again takes a few milliseconds, once the library is loaded.
+
+A gesture is shown twice, with the hand lowered in between, because people hold a shape a little differently each time. More tolerance instead would have accepted too many everyday shapes: see the [results](results.md).
+
+Built-in gestures always win over custom ones. That is why the app warns when a new gesture looks like a built-in one. The limits (20% look-alikes, and how far is "far") are first guesses and will be checked with volunteers.
+
+Only still hand shapes are supported. Custom movements would need far more examples.
+
+## 27. Practice cannot do anything real
+
+While the setup, practice or recording window is open, commands go to a list instead of the computer. Closing it also forgets half-finished holds, so none of them can end in a real action.
+
+## 28. Text and picture side by side
+
+The first version of the setup was too high for a laptop with 150% text size, and its buttons were hidden. A test now checks that every window fits on a small screen.

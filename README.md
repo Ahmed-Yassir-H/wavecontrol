@@ -2,7 +2,7 @@
 
 Control slides, volume and music with hand gestures in front of your webcam. All video is processed on your own computer and never saved or sent.
 
-**Status:** early development, milestone 4 of 7. Gestures control real slides, music and volume. Swipes are much better since the camera runs at full speed in dim light, but not fully reliable yet: see [results](docs/results.md).
+**Status:** early development, milestone 5 of 7. Gestures control real slides, music and volume. Swipes are much better since the camera runs at full speed in dim light, but not fully reliable yet: see [results](docs/results.md).
 
 ## Set up (Windows 11)
 
@@ -14,7 +14,9 @@ uv run python scripts/get_model.py
 uv run python -m wavecontrol
 ```
 
-Click **Turn camera on**. The camera is off until you do, and closing the window releases it.
+The first start opens a short setup: camera, hand, distance and practice. Nothing on your computer changes during it.
+
+Then click **Turn camera on**. The camera is off until you do, and closing the window releases it.
 
 ### Gestures
 
@@ -26,9 +28,21 @@ Click **Turn camera on**. The camera is off until you do, and closing the window
 | Point with the index finger | Laser pointer | Nothing |
 | Fist, held for 1 second | Gestures on or off | Gestures on or off |
 
+You can change what each gesture does under **Settings > Gestures**.
+
+### Your own gestures
+
+Under **Settings > My gestures**, press **New gesture** and show a hand shape twice, for about 2 seconds each time. The app learns it on your computer, and warns you if it looks too much like another gesture. You can test, rename and delete your gestures. Only still hand shapes work, not movements.
+
+### Settings
+
+Camera, left or right hand, sensitivity, light or dark mode, and the keys of the emergency stop.
+
+### Good to know
+
 Slide gestures go to the window in front, if it is PowerPoint, LibreOffice, a PDF reader or a browser. Music and volume work from any app. Tick **Practice only** to try gestures without changing anything.
 
-**Keep running in background** hides the window. A small label stays on screen and shows if the camera is on, and the tray icon brings the window back. Closing the window ends the app and releases the camera. **Ctrl+Alt+X** turns the camera off from any app.
+**Keep running in background** hides the window. A small label stays on screen and shows if the camera is on, and the tray icon brings the window back. Closing the window ends the app and releases the camera. **Ctrl+Alt+X** turns the camera off from any app. You can choose other keys in the settings.
 
 To practise with slides and music, open [scripts/try_it.html](scripts/try_it.html) in your browser. It works offline.
 
@@ -59,6 +73,7 @@ git config core.hooksPath .githooks
 ## Privacy
 
 - While the camera is on, the app stops the webcam from slowing down in dim light. It puts that setting back afterwards.
+- Your settings and your own gestures are kept in `%LOCALAPPDATA%\WaveControl`. Gestures are saved as hand-point numbers, never as pictures.
 - Pictures stay in memory only. A test runs the app and confirms that it writes nothing to disk and makes no network connections.
 - WaveControl can only do seven things: next or previous slide, play/pause, next or previous track, volume and pointer. The list is fixed in [actions.py](src/wavecontrol/actions.py), and it can press only five keys, listed in [desktop.py](src/wavecontrol/desktop.py).
 - Newer versions of MediaPipe send usage reports to Google, so this project uses the last version without them. A test checks this. See [decisions](docs/decisions.md).

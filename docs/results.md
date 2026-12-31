@@ -2,6 +2,24 @@
 
 Only real measurements are written here, including the bad ones.
 
+## Milestone 5: settings and custom gestures (1 January 2027)
+
+**Live try:** the developer went through the setup and used swipes, open palm, pinch, point and fist in the app. The first try failed: on a laptop with 150% text size the setup was too high, and its buttons were hidden. This was fixed and tried again. **No custom gesture was recorded in the live try**, so recording one has only been tested with made-up hands.
+
+**Custom gestures on real hand points:** point, fist, open palm and pinch were treated as if they were custom gestures. They were taught from some recording sessions and tested on the others. All are from the same person, and the choice to teach twice was made after seeing these numbers, so they are practice scores.
+
+| Share of pictures recognised | Taught once | Taught on two occasions |
+|---|---|---|
+| Point | 42% | 89% |
+| Fist | 93% | 99% |
+| Open palm | 100% | 100% |
+| Pinch | 20% | 82% |
+
+- The app therefore asks for every gesture twice. In the app both are shown within seconds, so the gain will probably be smaller than between two sessions.
+- With both taught, 18% of pinch pictures were taken for another gesture. Similar shapes are hard to tell apart, which is why the app warns about them.
+- In everyday movement (waving, talking, drinking, touching the face), 7.5% of pictures in which the built-in rules saw nothing were taken for one of the four taught shapes. None was held long enough to start an action. The recordings have only a few minutes of such movement, so this says little about false triggers per hour.
+- Recognising a custom gesture takes about 0.3 ms per picture. Loading the learning library takes 2 to 3 seconds, in the background.
+
 ## Faster camera (31 December 2026)
 
 Swipes felt slow and were often missed. The cause was the webcam: in dim light it lowers its own speed. Windows calls this low-light compensation. The app now turns it off while it uses the camera, and puts it back afterwards. Measured in the same room, one after the other:
