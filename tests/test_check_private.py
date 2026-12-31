@@ -11,14 +11,18 @@ HOME_FOLDER = "C:" + r"\Users" + r"\someone\notes.txt"
 SAFE_EMAIL = "1+user@users.noreply.github.com"
 
 
-@pytest.mark.parametrize("text", [PRIVATE_EMAIL, HOME_FOLDER, "/home" + "/someone/x"])
+@pytest.mark.parametrize(
+    "text", [PRIVATE_EMAIL, "+" + PRIVATE_EMAIL, HOME_FOLDER, "/home" + "/someone/x"]
+)
 def test_personal_data_is_found_but_not_repeated(text: str) -> None:
     problems = problems_in_text(f"before {text} after")
     assert problems
     assert "someone" not in " ".join(problems)
 
 
-@pytest.mark.parametrize("text", [SAFE_EMAIL, "noreply@github.com", "me@example.com", "a @ b"])
+@pytest.mark.parametrize(
+    "text", [SAFE_EMAIL, "noreply@github.com", "me@example.com", "a @ b", "+@pytest.mark.skipif"]
+)
 def test_safe_text_passes(text: str) -> None:
     assert problems_in_text(text) == set()
 

@@ -11,7 +11,8 @@ import subprocess
 import sys
 from pathlib import Path, PurePosixPath
 
-EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}")
+# Starts with a letter or digit, so an added code line such as "+@pytest.mark" is not an address.
+EMAIL = re.compile(r"\w[\w.+-]*@[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}")
 HOME = re.compile(
     r"(?:[A-Za-z]:[\\/]+Users[\\/]+|/home/|/Users/|/c/Users/)([\w.-]+)", re.IGNORECASE
 )
