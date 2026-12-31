@@ -25,3 +25,19 @@ Libraries such as `keyboard` and `pynput` watch every key the user presses. Wind
 ## 5. Checks before every push
 
 Gitleaks looks for passwords and tokens. `scripts/check_private.py` looks through the whole history for private email addresses, home folders, camera pictures and recordings.
+
+## 6. Two threads, and only the newest picture
+
+One thread reads the camera and one finds hands, so the window never freezes. There is no queue. If hand tracking is slow, old pictures are skipped, so the delay cannot grow.
+
+## 7. "Camera off" is only shown when it is true
+
+The status changes to "Camera off" after the camera has really been released. Until then it says "Camera turning off...". Every way of stopping, including errors and closing the window, goes through the same clean-up code.
+
+## 8. DirectShow for the webcam on Windows
+
+The first picture arrived about 1.2 seconds after turning the camera on. We did not compare it with the other Windows option, Media Foundation.
+
+## 9. Privacy is tested from outside Python
+
+Hand tracking runs in a library that Python cannot watch. The privacy test therefore starts the app as a separate program and asks the operating system how much it wrote to disk and which connections it has. A deliberate leak proves that the test can fail.
