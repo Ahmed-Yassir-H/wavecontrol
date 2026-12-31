@@ -2,6 +2,38 @@
 
 Only real measurements are written here, including the bad ones.
 
+## Milestone 4: real actions (31 December 2026)
+
+One live session with the developer, on the practice page `scripts/try_it.html`, in poor evening light (17 pictures per second). The rules were **not** tuned on this session, so it is the first fair look, but it is one person and very few tries.
+
+| Gesture | Real result |
+|---|---|
+| Swipe right, next slide | **1 of 5** |
+| Swipe left, previous slide | 3 of 5 |
+| Swipe right, next track | 3 of 3 |
+| Pinch, volume | Worked up and down |
+| Open palm, play/pause | Worked |
+| Fist, gestures off and on | Worked, and nothing happened while they were off |
+| Point, laser | Recognised in 56 pictures. How it looked on screen was not checked |
+| Emergency shortcut | Camera released in 0.3 seconds |
+
+- **Unwanted:** play/pause fired twice while an open hand was resting between swipes.
+- In the right-swipe step, the camera found a hand in only 42% of pictures. In this light a fast hand is too blurred to find, and better rules cannot fix that. The status pill now asks for more light.
+- The computer's volume was higher after one step than the app asked for. Repeating the same steps gave exactly the right volume, so it was probably changed by hand.
+- Slides were tested in a browser. PowerPoint has not been tested yet.
+
+### Better swipe rules
+
+Milestone 3 missed most right swipes. The recordings showed that waves were 0.7 to 1.3 palms wide and turned every 0.3 seconds, while most swipes were 1.4 to 3.7 palms wide and turned every 0.8. Replaying the three older recordings, which were used for tuning:
+
+| | Before | After |
+|---|---|---|
+| Swipe right | 5 of about 15 | 9 of about 15 |
+| Swipe left | 12 of about 15 | 11 of about 15 |
+| Actions from waving | 0 | 0 |
+
+About 4 of the missed right swipes were made with one pointing finger, which is the laser gesture.
+
 ## Milestone 3: gestures with fake actions (31 December 2026)
 
 Three guided sessions with the same person, who is also the developer. The rules were tuned on these recordings, so the numbers below are **practice scores, not accuracy**. A fair test with other people follows in milestone 6. The final rules were checked by replaying the recordings, not with a new live session.

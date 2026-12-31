@@ -2,7 +2,7 @@
 
 Control slides, volume and music with hand gestures in front of your webcam. All video is processed on your own computer and never saved or sent.
 
-**Status:** early development, milestone 3 of 7. Gestures are recognised in the live preview, but actions are only written down. Nothing on your computer changes yet. Swipes to the right are not reliable yet: see [results](docs/results.md).
+**Status:** early development, milestone 4 of 7. Gestures control real slides, music and volume. Swipes are not reliable yet, especially in poor light: see [results](docs/results.md).
 
 ## Set up (Windows 11)
 
@@ -25,6 +25,12 @@ Click **Turn camera on**. The camera is off until you do, and closing the window
 | Pinch thumb and index finger, then move up or down | Volume | Volume |
 | Point with the index finger | Laser pointer | Nothing |
 | Fist, held for 1 second | Gestures on or off | Gestures on or off |
+
+Slide gestures go to the window in front, if it is PowerPoint, LibreOffice, a PDF reader or a browser. Music and volume work from any app. Tick **Practice only** to try gestures without changing anything.
+
+**Keep running in background** hides the window. A small label stays on screen and shows if the camera is on, and the tray icon brings the window back. Closing the window ends the app and releases the camera. **Ctrl+Alt+X** turns the camera off from any app.
+
+To practise with slides and music, open [scripts/try_it.html](scripts/try_it.html) in your browser. It works offline.
 
 Tips: use good light, rest your hand for a moment before a swipe, and lower it afterwards. The app follows one hand and ignores others.
 
@@ -53,7 +59,7 @@ git config core.hooksPath .githooks
 ## Privacy
 
 - Pictures stay in memory only. A test runs the app and confirms that it writes nothing to disk and makes no network connections.
-- WaveControl can only do seven things: next or previous slide, play/pause, next or previous track, volume and pointer. The list is fixed in [actions.py](src/wavecontrol/actions.py).
+- WaveControl can only do seven things: next or previous slide, play/pause, next or previous track, volume and pointer. The list is fixed in [actions.py](src/wavecontrol/actions.py), and it can press only five keys, listed in [desktop.py](src/wavecontrol/desktop.py).
 - Newer versions of MediaPipe send usage reports to Google, so this project uses the last version without them. A test checks this. See [decisions](docs/decisions.md).
 
 ## Credits

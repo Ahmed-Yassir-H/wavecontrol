@@ -65,3 +65,23 @@ The gesture code only knows "something that performs actions". Tests and the app
 ## 15. Recordings contain only hand points
 
 They are kept in a folder that Git ignores and the push check forbids.
+
+## 16. Big swipes count right after a turn, small ones do not
+
+This replaces part of decision 11. Size and rhythm separate swipes from waves better than resting alone. Two quick turns in a row are a wave, whatever their size. A swipe the other way within 3 seconds counts only after a clear rest, because it is usually the hand coming back.
+
+## 17. Only five keys
+
+`desktop.py` holds a fixed list: Page Up, Page Down, play/pause, next track and previous track. No other key can be sent. Slide keys go only to known slide, PDF and browser apps, and no key is sent while Ctrl, Alt, Shift or the Windows key is held.
+
+## 18. Actions have their own thread and expire
+
+A slow action never delays the hand tracking. An action that waited longer than half a second is dropped, because a late key press would surprise the user.
+
+## 19. The emergency shortcut is Ctrl+Alt+X, on its own thread
+
+It works even if the window is stuck. The plan said Ctrl+Alt+F12, but Microsoft reserves F12 for debugging tools, and many laptops need the Fn key for it. Windows reports only this one combination to the app, so the app does not listen to the keyboard.
+
+## 20. Tests cannot reach the real computer
+
+A guard replaces the Windows functions in every test and fails the test if something still tries to use them. Another test reads the app's own code and fails if it finds a way to run programs, delete files, save pictures or use the network.
