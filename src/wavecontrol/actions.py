@@ -55,8 +55,8 @@ class RecordingPerformer:
         return [command.action for command in self.commands]
 
 
-class PracticeLog:
-    """Fake actions for the app: the last few, in words. It never touches the computer."""
+class ActionLog:
+    """The last few actions in words, for the interface. It never touches the computer."""
 
     NAMES: ClassVar[dict[Action, str]] = {
         Action.NEXT_SLIDE: "Next slide",
@@ -69,19 +69,25 @@ class PracticeLog:
     def __init__(self, length: int = 4) -> None:
         self._length = length
         self._volume = 0.0
+        self.count = 0
         # Replaced as a whole, never changed, because the interface reads it from another thread.
         self.lines: tuple[str, ...] = ()
 
     def perform(self, command: Command) -> None:
-        if command.action is Action.POINTER:
-            return  # The preview draws the pointer.
-        if command.action is Action.VOLUME:
-            lines = self.lines[:-1] if self._volume_is_last() else self.lines
-            self._volume = command.change + (self._volume if self._volume_is_last() else 0.0)
-            text = f"Volume {self._volume:+.0%}"
-        else:
-            lines, text = self.lines, self.NAMES[command.action]
-        self.lines = (*lines, text)[-self._length :]
+        self.report(command, None)
 
-    def _volume_is_last(self) -> bool:
-        return bool(self.lines) and self.lines[-1].startswith("Volume")
+    def report(self, command: Command, problem: str | None) -> None:
+        """Write down what was done, or why it was not done."""
+        if command.action is Action.POINTER:
+            return  # The interface draws the pointer.
+        lines = self.lines
+        if command.action is Action.VOLUME and problem is None:
+            same = bool(lines) and lines[-1].startswith("Volume ")
+            self._volume = command.change + (self._volume if same else 0.0)
+            lines, text = lines[:-1] if same else lines, f"Volume {self._volume:+.0%}"
+        else:
+            text = self.NAMES.get(command.action, "Change volume")
+            if problem:
+                text = f"{text} not done: {problem}"
+        self.lines = (*lines, text)[-self._length :]
+        self.count += 1

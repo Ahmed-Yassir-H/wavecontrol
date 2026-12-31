@@ -2,8 +2,8 @@ import pytest
 
 from wavecontrol.actions import (
     Action,
+    ActionLog,
     Command,
-    PracticeLog,
     RecordingPerformer,
     parse_action,
 )
@@ -42,7 +42,7 @@ def test_fake_performer_only_writes_actions_down() -> None:
 
 
 def test_practice_log_shows_the_last_actions_in_words() -> None:
-    log = PracticeLog(length=2)
+    log = ActionLog(length=2)
     log.perform(Command(Action.PLAY_PAUSE))
     log.perform(Command(Action.NEXT_TRACK))
     log.perform(Command(Action.POINTER, position=(0.5, 0.5)))
@@ -53,4 +53,4 @@ def test_practice_log_shows_the_last_actions_in_words() -> None:
 
 def test_every_action_has_a_name_in_the_practice_log() -> None:
     for action in Action:
-        PracticeLog().perform(Command(action))
+        ActionLog().perform(Command(action))
