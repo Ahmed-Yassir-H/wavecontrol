@@ -37,9 +37,11 @@ class Webcam:
         self._capture = cv2.VideoCapture(number, backend)
         if not self._capture.isOpened():
             self._capture.release()
+            if low_light.list_cameras() == []:
+                raise CameraError("No camera was found. Connect one, then try again.")
             raise CameraError(
-                "The camera could not be opened. Check that it is connected, "
-                "and close other apps that may be using it."
+                "The camera could not be opened. Another app may be using it, such as a video "
+                "call. Close that app, then try again."
             )
         self._capture.set(cv2.CAP_PROP_FRAME_WIDTH, width)
         self._capture.set(cv2.CAP_PROP_FRAME_HEIGHT, height)

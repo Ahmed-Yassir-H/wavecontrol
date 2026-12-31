@@ -115,9 +115,8 @@ class WindowsSystem:
         self._speakers().EndpointVolume.SetMasterVolumeLevelScalar(volume, None)
 
 
-HOTKEY_NAME = "Ctrl+Alt+X"
-_HOTKEY_MODIFIERS = 0x1 | 0x2 | 0x4000  # Alt, Ctrl, and no repeat while held.
-_HOTKEY_KEY = ord("X")
+_MODIFIERS = {"Alt": 0x1, "Ctrl": 0x2, "Shift": 0x4}
+_NO_REPEAT = 0x4000  # While the keys are held.
 _WM_HOTKEY, _WM_QUIT = 0x0312, 0x0012
 
 
@@ -127,7 +126,12 @@ class EmergencyShortcut:
     It has its own thread, so it still works when the window is busy or stuck.
     """
 
-    def __init__(self, when_pressed: Callable[[], None]) -> None:
+    def __init__(self, name: str, when_pressed: Callable[[], None]) -> None:
+        """A name looks like Ctrl+Alt+X."""
+        self.name = name
+        *modifiers, letter = name.split("+")
+        self._modifiers = _NO_REPEAT | sum(_MODIFIERS[modifier] for modifier in modifiers)
+        self._letter = ord(letter)
         self._when_pressed = when_pressed
         self._ready = threading.Event()
         self._thread_number = 0
@@ -141,7 +145,7 @@ class EmergencyShortcut:
         message = wintypes.MSG()
         # Makes sure that this thread can receive messages before others send them.
         user32.PeekMessageW(ctypes.byref(message), None, 0, 0, 0)
-        self.works = bool(user32.RegisterHotKey(None, 1, _HOTKEY_MODIFIERS, _HOTKEY_KEY))
+        self.works = bool(user32.RegisterHotKey(None, 1, self._modifiers, self._letter))
         self._ready.set()
         if not self.works:
             return

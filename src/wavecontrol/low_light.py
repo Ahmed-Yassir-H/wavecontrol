@@ -7,11 +7,13 @@ turned off while the camera is on, and put back afterwards, because other apps s
 
 import ctypes
 import logging
-import os
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from itertools import islice
 from pathlib import Path
-from typing import Protocol
+from typing import Any, Protocol
+
+from wavecontrol.files import app_folder
 
 log = logging.getLogger(__name__)
 
@@ -25,8 +27,7 @@ class Setting(Protocol):
 
 
 def note_file() -> Path:
-    folder = os.environ.get("LOCALAPPDATA") or str(Path.home())
-    return Path(folder) / "WaveControl" / "low-light.txt"
+    return app_folder() / "low-light.txt"
 
 
 class LowLight:
@@ -71,6 +72,7 @@ class LowLight:
 if sys.platform == "win32":
     import comtypes
     from comtypes import COMMETHOD, GUID, HRESULT
+    from comtypes.persist import IPropertyBag
 
     _LOW_LIGHT, _MANUAL = 19, 2
     _DEVICE_LIST = "{62BE5D10-60EB-11d0-BD3B-00A0C911CE86}"
@@ -87,6 +89,15 @@ if sys.platform == "win32":
                 [],
                 HRESULT,
                 "BindToObject",
+                (["in"], ctypes.c_void_p),
+                (["in"], ctypes.c_void_p),
+                (["in"], _pointer(GUID)),
+                (["out"], _pointer(_pointer(comtypes.IUnknown))),
+            ),
+            COMMETHOD(
+                [],
+                HRESULT,
+                "BindToStorage",
                 (["in"], ctypes.c_void_p),
                 (["in"], ctypes.c_void_p),
                 (["in"], _pointer(GUID)),
@@ -135,17 +146,35 @@ if sys.platform == "win32":
             ),
         )
 
+    def _cameras() -> Iterator[Any]:
+        """All cameras, in the same order as in OpenCV. This does not turn them on."""
+        comtypes.CoInitialize()
+        devices = comtypes.CoCreateInstance(GUID(_DEVICE_LIST), _DeviceList)
+        found = devices.CreateClassEnumerator(ctypes.byref(GUID(_CAMERAS)), 0)
+        while found:  # Windows gives nothing at all if there is no camera.
+            camera, count = found.Next(1)
+            if not count:
+                return
+            yield camera
+
+    def camera_names() -> list[str]:
+        names = []
+        for number, camera in enumerate(_cameras(), start=1):
+            try:
+                bag = camera.BindToStorage(None, None, ctypes.byref(IPropertyBag._iid_))
+                name = bag.QueryInterface(IPropertyBag).Read("FriendlyName", pErrorLog=None)
+            except comtypes.COMError:
+                name = None
+            names.append(str(name or f"Camera {number}"))
+        return names
+
     class DirectShowSetting:
         """Create and use this on one thread only. The number is the same as in OpenCV."""
 
         def __init__(self, number: int) -> None:
-            comtypes.CoInitialize()
-            devices = comtypes.CoCreateInstance(GUID(_DEVICE_LIST), _DeviceList)
-            cameras = devices.CreateClassEnumerator(ctypes.byref(GUID(_CAMERAS)), 0)
-            for _ in range(number + 1):
-                camera, found = cameras.Next(1)
-                if not found:
-                    raise LookupError("no such camera")
+            camera = next(islice(_cameras(), number, None), None)
+            if camera is None:
+                raise LookupError("no such camera")
             device = camera.BindToObject(None, None, ctypes.byref(GUID(_FILTER)))
             self._control = device.QueryInterface(_CameraControl)
 
@@ -154,6 +183,17 @@ if sys.platform == "win32":
 
         def set(self, on: bool) -> None:
             self._control.Set(_LOW_LIGHT, int(on), _MANUAL)
+
+
+def list_cameras() -> list[str] | None:
+    """The names of all cameras, or None if they cannot be listed."""
+    if sys.platform != "win32":
+        return None
+    try:
+        return camera_names()
+    except Exception:
+        log.warning("The cameras could not be listed", exc_info=True)
+        return None
 
 
 def for_camera(number: int) -> LowLight | None:

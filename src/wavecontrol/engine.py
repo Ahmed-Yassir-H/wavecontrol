@@ -160,7 +160,12 @@ class _Session:
                         self._waiting = (time.perf_counter(), picture)
                         self._news.notify()
                 elif now - last_picture > SECONDS_WITHOUT_PICTURE:
-                    self._fail("The camera stopped sending pictures. Check that it is connected.")
+                    self._fail(
+                        "The camera stopped sending pictures. Check that it is connected."
+                        if self.latest
+                        else "The camera sends no pictures. Another app may be using it, or its "
+                        "privacy cover may be closed."
+                    )
                 else:
                     self._stop.wait(0.01)
         except CameraError as error:

@@ -26,8 +26,9 @@ from wavecontrol.desktop import ActionRunner, DesktopActions
 from wavecontrol.engine import Engine, State
 from wavecontrol.tracking import MediaPipeTracker
 from wavecontrol.ui.background import FLOATING, Background
-from wavecontrol.windows import HOTKEY_NAME, EmergencyShortcut, WindowsSystem
+from wavecontrol.windows import EmergencyShortcut, WindowsSystem
 
+HOTKEY_NAME = "Ctrl+Alt+X"
 PAGE = Path(__file__).with_name("try_it.html")
 INTRO = (
     "This check uses REAL actions on a practice page. Your volume is put back at the end.\n\n"
@@ -83,7 +84,7 @@ def main() -> int:
         engine.request_stop()
         runner.forget()
 
-    shortcut = EmergencyShortcut(stop_everything)
+    shortcut = EmergencyShortcut(HOTKEY_NAME, stop_everything)
     background = Background(engine, log)
     text = QLabel(None, FLOATING)
     text.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)

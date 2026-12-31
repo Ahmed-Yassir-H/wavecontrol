@@ -76,7 +76,7 @@ def test_emergency_shortcut_calls_back_and_is_given_back(monkeypatch: pytest.Mon
     fake = fake_shortcut_user32(accepted=True)
     monkeypatch.setattr(windows, "user32", fake)
     pressed = threading.Event()
-    shortcut = EmergencyShortcut(pressed.set)
+    shortcut = EmergencyShortcut("Ctrl+Alt+X", pressed.set)
     assert shortcut.works
     fake.PostThreadMessageW(shortcut._thread_number, windows._WM_HOTKEY, 1, 0)
     assert pressed.wait(2)
@@ -87,6 +87,6 @@ def test_emergency_shortcut_calls_back_and_is_given_back(monkeypatch: pytest.Mon
 
 def test_shortcut_that_is_already_taken_is_noticed(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(windows, "user32", fake_shortcut_user32(accepted=False))
-    shortcut = EmergencyShortcut(lambda: None)
+    shortcut = EmergencyShortcut("Ctrl+Shift+Q", lambda: None)
     assert not shortcut.works
     shortcut.close()

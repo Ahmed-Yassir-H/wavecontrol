@@ -35,7 +35,7 @@ def test_blocked_camera_explains_where_to_allow_it(monkeypatch: pytest.MonkeyPat
 
 def test_missing_or_busy_camera_is_explained_and_released(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(camera, "access_is_denied", lambda: False)
-    with pytest.raises(CameraError, match="connected"):
+    with pytest.raises(CameraError, match="Another app"):
         Webcam()
     assert FakeCapture.last.released
 

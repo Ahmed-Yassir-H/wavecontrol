@@ -106,7 +106,7 @@ class _Watcher:
             self.events.append((self.now, name))
 
 
-def play(video: Video, limits: Limits) -> tuple[list[tuple[float, str]], list[Gesture | None]]:
+def play(video: Video, limits: Limits) -> tuple[list[tuple[float, str]], list[str | None]]:
     watcher = _Watcher()
     controller = Controller(watcher, Mode.SLIDES, limits)
     seen = []

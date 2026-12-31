@@ -13,6 +13,8 @@ def python(*args: str) -> list[str]:
     return [sys.executable, "-m", *args]
 
 
+SCREENS = ("tests/test_app.py", "tests/test_background.py", "tests/test_main_window.py")
+
 CHECKS = {
     "Package list is current": ["uv", "lock", "--check"],
     "Lint": python("ruff", "check", "."),
@@ -21,7 +23,10 @@ CHECKS = {
     "Personal data": [sys.executable, "scripts/check_private.py"],
     # Run beside the other tests to save time.
     "Privacy tests": python("pytest", "-q", "tests/test_privacy.py"),
-    "Other tests": python("pytest", "-q", "--ignore=tests/test_privacy.py"),
+    "Screen tests": python("pytest", "-q", *SCREENS),
+    "Other tests": python(
+        "pytest", "-q", *(f"--ignore={path}" for path in ("tests/test_privacy.py", *SCREENS))
+    ),
 }
 
 
