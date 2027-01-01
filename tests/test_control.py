@@ -169,7 +169,7 @@ def test_open_palm_can_fire_again_after_lowering_the_hand() -> None:
 def test_a_hand_that_was_already_in_view_must_hold_longer(fps: int, shape: Shape) -> None:
     """Resting hands often look like a palm or a fist, so a raised hand is trusted more."""
     stage = Stage(fps)
-    stage.hold(1, "half")
+    stage.hold(2, "half")
     stage.hold(2.2, shape)
     assert stage.nothing_happened()
     stage.hold(1.2, shape)
@@ -179,7 +179,7 @@ def test_a_hand_that_was_already_in_view_must_hold_longer(fps: int, shape: Shape
 @pytest.mark.parametrize("shape", ["palm", "fist"])
 def test_a_resting_hand_that_was_lost_for_a_moment_was_not_raised(shape: Shape) -> None:
     stage = Stage()
-    stage.hold(1, "half")
+    stage.hold(2, "half")
     stage.nothing(0.7)  # The camera often loses a resting hand like this.
     stage.hold(2.2, shape)
     assert stage.nothing_happened()
@@ -188,11 +188,19 @@ def test_a_resting_hand_that_was_lost_for_a_moment_was_not_raised(shape: Shape) 
 def test_a_hand_that_was_lowered_quickly_counts_as_raised() -> None:
     """It disappears at the bottom of the picture, and not in the middle."""
     stage = Stage()
-    stage.hold(1, "half")
+    stage.hold(2, "half")
     stage.play(0.3, lambda t: (make_hand("half", 0.5, 0.5 + 1.3 * t),))
     stage.nothing(0.5)
     stage.play(0.3, lambda t: (make_hand("fist", 0.5, 0.85 - 1.1 * t),))
     assert not stage.hold(1.3, "fist").enabled
+
+
+@pytest.mark.parametrize("shape", ["palm", "fist"])
+def test_the_shape_may_be_formed_after_the_hand_is_raised(shape: Shape) -> None:
+    stage = Stage()
+    stage.hold(1, "half")
+    stage.hold(1.8, shape)
+    assert len(stage.fired) + stage.switched == 1
 
 
 def test_a_palm_that_moves_first_still_counts_as_raised() -> None:

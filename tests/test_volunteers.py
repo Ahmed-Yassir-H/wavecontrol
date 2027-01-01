@@ -141,6 +141,17 @@ def test_gestures_outside_their_step_are_not_counted_as_right() -> None:
     assert run.everyday == {}
 
 
+def test_the_end_of_the_gesture_before_is_not_an_answer() -> None:
+    run = TestRun([Step("rest", 2), Step("now", 6, asked=Gesture.FIST)])
+    run.tick(0)
+    for picture in range(90):
+        run.saw("point", picture / 30)
+        run.tick(picture / 30)
+    run.saw("fist", 4)
+    run.tick(5)
+    assert run.trials == [Trial("fist", "fist", 2.0)]
+
+
 def test_one_long_mistake_counts_once() -> None:
     run = TestRun([Step("talk", 60, is_everyday=True)])
     run.tick(0)
@@ -173,6 +184,9 @@ def window(qtbot: QtBot, tmp_path: Path) -> VolunteerTest:
 def test_nothing_happens_without_consent(window: VolunteerTest, qtbot: QtBot) -> None:
     assert window.pages.currentIndex() == DETAILS
     window.next.click()
+    assert window.pages.currentIndex() == DETAILS, "the group must be chosen first"
+    choose_group(window)
+    window.next.click()
     assert window.pages.currentIndex() == ASKING
     assert not window.next.isEnabled()
     window.next.click()
@@ -180,7 +194,13 @@ def test_nothing_happens_without_consent(window: VolunteerTest, qtbot: QtBot) ->
     assert window.engine.state is State.OFF
 
 
+def choose_group(window: VolunteerTest) -> None:
+    assert window.group.currentData() == ""
+    window.group.setCurrentIndex(window.group.findData(str(Group.TEST)))
+
+
 def go_to_the_end(window: VolunteerTest, qtbot: QtBot) -> None:
+    choose_group(window)
     window.next.click()
     window.agree.setChecked(True)
     window.next.click()
@@ -218,6 +238,7 @@ def test_results_can_be_deleted_at_the_end(
 def test_stopping_early_releases_the_camera_and_saves_nothing(
     window: VolunteerTest, qtbot: QtBot, tmp_path: Path
 ) -> None:
+    choose_group(window)
     window.next.click()
     window.agree.setChecked(True)
     window.next.click()

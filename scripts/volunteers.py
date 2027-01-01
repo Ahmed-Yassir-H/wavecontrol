@@ -115,8 +115,9 @@ EVERYDAY = (
     "Look something up on your phone",
     "Wave to a friend",
 )
-REST_SECONDS, READY_SECONDS, NOW_SECONDS = 2.0, 1.5, 5.0
-SAME_MISTAKE = 1.0  # Volume and laser send many signals, but that is one mistake.
+REST_SECONDS, READY_SECONDS, NOW_SECONDS = 2.5, 1.5, 6.0
+# Volume and laser send many signals. Signals this close together belong to one gesture.
+SAME_GESTURE = 1.0
 
 
 @dataclass(frozen=True)
@@ -133,7 +134,7 @@ def make_steps(repeats: int, everyday_seconds: float, seed: int) -> list[Step]:
     random.Random(seed).shuffle(wanted)  # noqa: S311 - only for the order
     steps = []
     for gesture in wanted:
-        steps.append(Step("Lower your hand", REST_SECONDS))
+        steps.append(Step("Lower your hand out of the picture", REST_SECONDS))
         steps.append(Step(f"Get ready: {ASK[gesture]}", READY_SECONDS))
         steps.append(Step(f"NOW: {ASK[gesture]}", NOW_SECONDS, asked=gesture))
     steps.append(Step("Lower your hand", REST_SECONDS))
@@ -152,7 +153,8 @@ class TestRun:
         self._index = 0
         self._began: float | None = None
         self._seen: tuple[str, float] | None = None
-        self._last_mistake: dict[str, float] = {}
+        self._began_at: dict[str, float] = {}  # When each gesture started, and its last signal.
+        self._last_signal: dict[str, float] = {}
         self.trials: list[Trial] = []
         self.everyday: dict[str, int] = {}
         self.everyday_seconds = 0.0
@@ -173,15 +175,20 @@ class TestRun:
 
     def saw(self, gesture: str, now: float) -> None:
         """The app reacted to a gesture."""
+        is_new = now - self._last_signal.get(gesture, float("-inf")) > SAME_GESTURE
+        self._last_signal[gesture] = now
+        if is_new:
+            self._began_at[gesture] = now
         step = self.step
         if step is None or self._began is None:
             return
         if step.asked and self._seen is None:
-            self._seen = (gesture, now - self._began)
-        elif step.is_everyday:
-            if now - self._last_mistake.get(gesture, float("-inf")) > SAME_MISTAKE:
-                self.everyday[gesture] = self.everyday.get(gesture, 0) + 1
-            self._last_mistake[gesture] = now
+            # The end of the gesture before is not an answer.
+            is_leftover = self._began_at[gesture] < self._began and gesture != step.asked
+            if not is_leftover:
+                self._seen = (gesture, now - self._began)
+        elif step.is_everyday and is_new:
+            self.everyday[gesture] = self.everyday.get(gesture, 0) + 1
 
     def tick(self, now: float) -> bool:
         """Call this often. True when a new step begins."""

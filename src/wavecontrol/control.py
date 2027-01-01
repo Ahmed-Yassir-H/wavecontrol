@@ -56,7 +56,7 @@ class Limits:
     fist_hold_in_view: float = 3.0  # A wrong fist turns everything off, so it needs the most care.
     custom_hold: float = 0.7
     pinch_hold: float = 0.3
-    point_hold: float = 0.3
+    point_hold: float = 0.5  # Long enough not to flash while another gesture is formed.
     palm_cooldown: float = 1.5
     fist_cooldown: float = 2.0
     custom_cooldown: float = 1.5
@@ -79,7 +79,9 @@ class Limits:
 
 
 SHAPE_GAP = 0.2  # A shape may be lost this long without starting again.
-RAISED_WITHIN = 0.5  # A shape seen this soon after the hand appears was raised on purpose.
+# A shape seen this soon after the hand appears was raised on purpose. People raise the hand first
+# and then form the shape, which takes about a second.
+RAISED_WITHIN = 1.5
 # The camera often loses a resting hand for a moment, in the middle of the picture. That does not
 # make it a raised hand. A hand that was lowered disappears near the edge, or stays away longer.
 REALLY_GONE_AFTER = 1.0  # Seconds.

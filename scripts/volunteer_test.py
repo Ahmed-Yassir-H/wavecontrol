@@ -145,6 +145,7 @@ class VolunteerTest(QDialog):
         layout.addLayout(both, stretch=1)
         layout.addLayout(buttons)
         fit_to_screen(self, 980, 600)
+        self._allow_next()
         self._timer = self.startTimer(15)
 
     @staticmethod
@@ -164,7 +165,10 @@ class VolunteerTest(QDialog):
         known = {s.person: f"{s.person} again ({s.group})" for s in self._sessions}
         self.person = box("Person", {new: f"{new}: a new person"} | known)
         self.person.currentIndexChanged.connect(self._person_chosen)
-        self.group = box("Group", {str(group): text for group, text in GROUPS.items()})
+        # Nothing is chosen at first. A trial run must never count as a test person by accident.
+        choices = {"": "Choose a group"} | {str(g): text for g, text in GROUPS.items()}
+        self.group = box("Group", choices)
+        self.group.currentIndexChanged.connect(self._allow_next)
         self.light = box("Light", {value: value for value in LIGHT})
         self.light.setCurrentIndex(1)
         self.background = box("Background", {value: value for value in BACKGROUND})
@@ -199,7 +203,7 @@ class VolunteerTest(QDialog):
 
     def _asking(self) -> QWidget:
         self.agree = QCheckBox("I have read this, and I agree")
-        self.agree.toggled.connect(lambda on: self.next.setEnabled(on))
+        self.agree.toggled.connect(self._allow_next)
         return self._page("For the volunteer", paragraph(CONSENT), self.agree)
 
     def _practice(self) -> QWidget:
@@ -238,7 +242,7 @@ class VolunteerTest(QDialog):
 
     def show_page(self, page: int) -> None:
         self.pages.setCurrentIndex(page)
-        self.next.setEnabled(page != ASKING or self.agree.isChecked())
+        self._allow_next()
         self.next.setVisible(page != RUNNING)
         self.next.setText(
             {PRACTICE: "Start the test", FINISHED: "Keep my results"}.get(page, "Next")
@@ -254,6 +258,11 @@ class VolunteerTest(QDialog):
             self.run = TestRun(make_steps(self._repeats, self._everyday_seconds, seed))
         elif page == FINISHED:
             self.engine.stop()
+
+    def _allow_next(self) -> None:
+        page = self.pages.currentIndex()
+        missing = {DETAILS: not self.group.currentData(), ASKING: not self.agree.isChecked()}
+        self.next.setEnabled(not missing.get(page, False))
 
     def _forget_gestures(self) -> None:
         while not self._done.empty():
