@@ -26,7 +26,9 @@ def watch(event: str, details: tuple[Any, ...]) -> None:
         writes = any(letter in (mode or "") for letter in "wax+") or (
             isinstance(flags, int) and flags & (os.O_WRONLY | os.O_RDWR | os.O_CREAT)
         )
-        if writes:
+        # "nul" is the nowhere file of Windows: nothing can be stored in it. Python opens it when
+        # it asks a slow computer for the version of Windows. Real files are all still counted.
+        if writes and str(path).lower() != os.devnull.lower():
             written.append(str(path))
     elif event in ("socket.connect", "socket.getaddrinfo", "socket.sendto", "socket.bind"):
         network.append(f"{event} {details[1:]}")
