@@ -2,6 +2,46 @@
 
 Only real measurements are written here, including the bad ones.
 
+## Milestone 6: long test and a trial run (1 January 2027)
+
+### 30 minutes without a leak or a slowdown
+
+The complete app ran for 30 minutes with the real hand tracking on painted hands, on the HP Pavilion x360. The window was hidden and shown, the mode changed, and the camera restarted every 5 minutes.
+
+| | After 2 minutes | After 30 minutes |
+|---|---|---|
+| Memory reserved | 518 MB | 518 MB |
+| Delay, middle value | 25.3 ms | 24.7 ms |
+| Pictures per minute | 1801 | 1801 |
+| Processor | 19% | 19% |
+
+- About 270 MB of this memory belongs to the measuring script. The app itself uses about 250 MB.
+- It handled 54,000 pictures and 300 actions, all of them fake, without an error, and released the camera.
+- A first run also passed, but its memory number could hide a leak, because Windows had moved unused memory away. That is why it was measured again in a better way.
+
+### A trial run of the volunteer test
+
+One session with the developer, at commit `d2bb2b7`, in normal light. **It does not count**: the developer knows the app, and one person proves nothing.
+
+| Gesture | Right |
+|---|---|
+| Swipe right | 5 of 5 |
+| Swipe left | 4 of 5 |
+| Open palm | 5 of 5 |
+| Point | 4 of 5 |
+| Pinch | 3 of 5 |
+| Fist | 3 of 5 |
+
+30 pictures per second, 20 ms delay (95% under 22 ms), and one false laser dot in 2 minutes of everyday movement.
+
+What changed because of it:
+
+- Fists took up to 4.7 seconds, because people raise the hand first and then close it. Now there is time for that. This has not been tried live again.
+- One fist was counted as "point", because the laser of the step before was still on. The tool now ignores such leftovers, so these numbers are a little unfair to the app.
+- The test group was preselected, so the trial was nearly counted. Now it must be chosen.
+
+**There are no results from volunteers yet.** The [guide](volunteers.md) explains how to get them.
+
 ## Final test on 13 unseen people (1 January 2027)
 
 These are our first fair results for other people. The app was frozen at commit `2fcbd7d`, and the 13 test people of IPN HandS were used once, by the rules in [scoring.md](scoring.md). The app works on recorded hand points here, not on live video.

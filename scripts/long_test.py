@@ -175,6 +175,10 @@ def main() -> int:
         app.start()
         app.window.button.click()
         me = psutil.Process()
+        # The calculation itself reserves about 270 MB once. That must not look like a leak.
+        without = own_memory(me)
+        fixed_calculation()
+        extra = own_memory(me) - without
         me.cpu_percent()
         minutes: list[Minute] = []
         print(
@@ -197,7 +201,7 @@ def main() -> int:
                 app.close()
                 return 1
             minute = Minute(
-                memory_mb=own_memory(me),
+                memory_mb=own_memory(me) - extra,
                 threads=me.num_threads(),
                 handles=me.num_handles() if sys.platform == "win32" else 0,
                 processor=me.cpu_percent() / 100 / (psutil.cpu_count() or 1),
