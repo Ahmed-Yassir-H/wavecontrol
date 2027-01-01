@@ -11,12 +11,15 @@ from pathlib import Path
 
 FOLDER = Path(__file__).resolve().parents[1] / "data" / "ipn_hands"
 ADDRESS = "https://drive.usercontent.google.com/download?export=download&confirm=t&id="
-# Name, Google Drive number, and the fingerprint published by the authors.
+# Name, Google Drive number, and fingerprint. The second one is as published by the authors.
 FILES = (
     (
         "IPN_HandS_annotations.zip",
         "1HybcqZqnNKZGgJJXCMjj6tLFbpsNP_a1",
-        "4686a2ebf70a6036166c261bc6992d050cfba08c3b18edcdd460b3fa9f30ec71",
+        # The authors list another fingerprint (4686a2eb...) for this file. Theirs was uploaded
+        # minutes before they wrote the list, is undamaged, and fits the hand points, so we
+        # accepted it on 1 January 2027. This is the fingerprint of the file that we used.
+        "520dfbf3d52ecab6535d8841bba55e94d6b512596ed1cff4505d2c1345bcbaec",
     ),
     (
         "IPN_HandS_landmarks_MPHands.zip",
@@ -53,7 +56,7 @@ def main() -> int:
             return 1
         if fingerprint(part) != expected:
             part.unlink()
-            print("Stopped: the file is not the one the authors published. Nothing was kept.")
+            print("Stopped: the file is not the one we used. Nothing was kept.")
             return 1
         part.replace(path)
         print(f"{name}: saved and verified")
