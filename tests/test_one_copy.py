@@ -2,6 +2,11 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
+if sys.platform != "win32":
+    pytest.skip("Windows only", allow_module_level=True)
+
 from wavecontrol.__main__ import only_copy
 
 HOLD = """
