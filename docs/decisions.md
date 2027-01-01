@@ -162,3 +162,23 @@ A person is in one group forever: test, tuning or developer. Nothing is preselec
 ## 33. Painted hands for the long test
 
 The hand tracking recognises a painted open palm and a pointing finger. So the complete app, from the picture to the action, can run for 30 minutes without a camera, and also on GitHub. Painted hands prove that the parts work together. They say nothing about accuracy.
+
+## 34. NSIS for the installer, and no administrator rights
+
+PyInstaller puts Python and all libraries into one folder, and NSIS packs that folder into one setup file. Both are free. The app is installed only for the current user, so it never needs administrator rights. The folder cannot be chosen, because the uninstaller deletes it completely.
+
+The build script starts the finished app without a camera and checks the hand tracking, the learned detector, the custom gestures and the volume parts. A library that is missing in the package is found there, and not by the first user.
+
+The app is not signed, because certificates cost money. So Windows warns about an unknown publisher.
+
+## 35. What is left out of the installed app
+
+MediaPipe brings a microphone library and a chart library, which this app never uses. They are replaced by empty stand-ins. OpenCV's video library is left out too. The app is smaller, and it has no library for using the microphone.
+
+## 36. Only one copy at a time
+
+Two running copies would fight over the camera, and a gesture could count twice. The second copy says that the app is already running. After a crash, the next start works normally.
+
+## 37. A painted hand in the demo
+
+The demo is recorded by a script from the real app, with the real hand tracking. Only the hand is painted. So nobody's face or room is published, and anyone can make the demo again. The script saves nothing if the app misses a gesture.

@@ -110,12 +110,13 @@ class Laser(QWidget):
         painter.drawEllipse(QRectF(9, 9, 16, 16))
 
 
-def make_icon(colour: str) -> QIcon:
+def make_icon(colour: str, size: int = 64) -> QIcon:
     """A white hand-like wave on a coloured circle. The colour shows if the camera is on."""
-    picture = QPixmap(64, 64)
+    picture = QPixmap(size, size)
     picture.fill(Qt.GlobalColor.transparent)
     painter = QPainter(picture)
     painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    painter.scale(size / 64, size / 64)
     painter.setPen(Qt.PenStyle.NoPen)
     painter.setBrush(QColor(colour))
     painter.drawEllipse(2, 2, 60, 60)

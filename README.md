@@ -1,24 +1,39 @@
 # WaveControl
 
-Control slides, volume and music with hand gestures in front of your webcam. All video is processed on your own computer and never saved or sent.
+Control slides, volume and music with hand gestures in front of your webcam. Everything runs on your own computer, and no picture is ever saved or sent.
 
-**Status:** early development, milestone 6 of 7. Gestures control real slides, music and volume. On 13 people it had never seen, it recognised 75% of swipes, with about 5 false ones per hour. Our goals are 95% and 2: see [results](docs/results.md).
+![A hand swipes to the next slide twice, points with a laser dot, and pauses the music with an open palm](docs/images/demo.gif)
 
-## Set up (Windows 11)
+*The hand in this demo is painted, so no real person is shown. The app and the hand tracking are real.*
 
-You need [Git](https://git-scm.com) and [uv](https://docs.astral.sh/uv/), which also installs the right Python version.
+## The problem
 
-```powershell
-uv sync
-uv run python scripts/get_model.py
-uv run python -m wavecontrol
-```
+When you present or play music, your hands are often not at the keyboard. A webcam could see your hands instead. But a tool that reacts to every movement is worse than none, and video of your room is private. So WaveControl works offline and can do only seven harmless things.
 
-The first start opens a short setup: camera, hand, distance and practice. Nothing on your computer changes during it.
+The hard part is not seeing a hand. It is knowing when a movement is **meant** as a command, for people who all move differently.
 
-Then click **Turn camera on**. The camera is off until you do, and closing the window releases it.
+## Results
 
-### Gestures
+| | Goal | Measured |
+|---|---|---|
+| Swipes recognised, 13 people the app had never seen | 95% | **75%** (95% range 60% to 86%) |
+| False swipes per hour, same people | fewer than 2 | **5.0** (3 in 36 minutes) |
+| Delay from picture to hand points, developer's laptop | under 150 ms | **20 ms** |
+| Pictures per second, developer's laptop | at least 20 | **30** |
+
+The first two goals were missed. They were measured once, on recorded hand points from a public data set, not live. The other gestures have not been tested with other people yet, except pointing, which was recognised in only 40% of its pictures. Everything, including what went wrong, is in [results](docs/results.md).
+
+## Install (Windows 11)
+
+Download `WaveControl-1.0.0-windows-setup.exe` from the [releases page](https://github.com/Ahmed-Yassir-H/wavecontrol/releases) and open it. You need no administrator rights and no Python. The app takes about 380 MB.
+
+Windows may say "Windows protected your PC", because this free project has no paid certificate. Choose **More info > Run anyway** only if you got the file from this page.
+
+To remove the app, open **Settings > Apps > Installed apps** in Windows. It asks if your own gestures and settings should go too.
+
+The first start opens a short setup: camera, hand, distance and practice. Nothing on your computer changes during it. Then click **Turn camera on**. The camera is off until you do, and closing the window releases it.
+
+## Gesture guide
 
 | Gesture | Slides | Music |
 |---|---|---|
@@ -48,15 +63,61 @@ To practise with slides and music, open [scripts/try_it.html](scripts/try_it.htm
 
 Tips: use good light. Raise your hand for each gesture and lower it afterwards. A hand that stays in the picture must hold a palm or a fist longer, because resting hands often look like a gesture. The app follows one hand and ignores others.
 
+## How it works
+
+```mermaid
+flowchart TD
+    cam[Webcam<br>30 pictures per second] --> track[Hand tracking<br>MediaPipe: 21 points]
+    track --> main[Main hand<br>follow one, ignore others]
+    main --> shape[Hand shape<br>palm, fist, point, pinch]
+    main --> swipe[Swipes<br>one rule and one learned detector]
+    main --> own[Your own gestures<br>nearest examples]
+    shape --> safe[Safety<br>hold times, cooldowns, on and off]
+    swipe --> safe
+    own --> safe
+    safe --> act[Fixed list of 7 actions]
+    act --> win[Windows<br>5 keys and the volume]
+    stop[Emergency stop<br>Ctrl+Alt+X] -.-> cam
+```
+
+The camera and the tracking each have their own thread, so the window never freezes. Only the newest picture is kept, so the delay cannot grow. The reasons behind the design are in [decisions](docs/decisions.md).
+
+### What we built, and what we did not
+
+| Built here | Made by others |
+|---|---|
+| Hand shapes, swipe rule, and the learned swipe detector | Hand tracking and its model: MediaPipe by Google |
+| Accident prevention: hold times, cooldowns, raised hands | Training data: IPN HandS |
+| Custom gestures, settings, background mode, emergency stop | Learning library: scikit-learn |
+| Scoring rules, volunteer test, long test, privacy tests | Camera pictures: OpenCV. Windows and buttons: Qt |
+
+## Limitations
+
+- **People differ.** For one of the 13 test people, no swipe worked at all.
+- **Pointing is weak**, and palm, fist and pinch have not been tested with other people yet.
+- **Light matters.** In poor light a fast hand becomes a blur, and gestures are missed.
+- Gloves, objects in the hand and hands far from the camera have not been tested.
+- Only Windows 11, and only tested on one laptop. Slides were tested in a browser, not yet in PowerPoint.
+- The app needs the webcam for itself. During a video call, one of the two may get no picture.
+- It is not a medical or accessibility product, and must not control anything where a mistake is dangerous.
+
+## For developers
+
+You need [Git](https://git-scm.com) and [uv](https://docs.astral.sh/uv/), which also installs the right Python version.
+
+```powershell
+uv sync
+uv run python scripts/get_model.py
+uv run python -m wavecontrol
+```
+
 To test your own webcam with simple instructions (about one minute, only numbers are shown):
 
 ```powershell
 uv run python scripts/webcam_test.py
 ```
 
-First real measurements are in [results](docs/results.md).
-
-## Run the checks
+### Run the checks
 
 ```powershell
 uv run python scripts/check.py
@@ -64,7 +125,17 @@ uv run python scripts/check.py
 
 No check needs a camera, and none of them changes your real volume or slides.
 
-## Measure
+### Build the installer
+
+You need [NSIS](https://nsis.sourceforge.io), which is free. The built app is tested before the installer is made. With `--try-installer` it is also installed, tested and removed again.
+
+```powershell
+uv run --group build python scripts/build_app.py
+```
+
+The demo above is made by `uv run --group build python scripts/make_demo.py`.
+
+### Measure
 
 | What | Command |
 |---|---|
@@ -83,6 +154,7 @@ git config core.hooksPath .githooks
 
 - While the camera is on, the app stops the webcam from slowing down in dim light. It puts that setting back afterwards.
 - Your settings and your own gestures are kept in `%LOCALAPPDATA%\WaveControl`. Gestures are saved as hand-point numbers, never as pictures.
+- The installed app contains no library that can use the microphone.
 - Pictures stay in memory only. A test runs the app and confirms that it writes nothing to disk and makes no network connections.
 - WaveControl can only do seven things: next or previous slide, play/pause, next or previous track, volume and pointer. The list is fixed in [actions.py](src/wavecontrol/actions.py), and it can press only five keys, listed in [desktop.py](src/wavecontrol/desktop.py).
 - Newer versions of MediaPipe send usage reports to Google, so this project uses the last version without them. A test checks this. See [decisions](docs/decisions.md).
@@ -92,3 +164,5 @@ git config core.hooksPath .githooks
 Swipes were learned and measured with [IPN HandS](https://github.com/GibranBenitez/IPN-hand/blob/master/README_HandS.md), hand points of 50 people by Gibran Benitez-Garcia, Jesus Olivares-Mercado, Gabriel Sanchez-Perez and Hiroki Takahashi ([paper](https://doi.org/10.3390/app15116321)), under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). `throws.json` was made from it, and the tests contain a few short clips.
 
 Hand tracking uses [MediaPipe](https://github.com/google-ai-edge/mediapipe) and its hand model by Google, under the Apache 2.0 licence. WaveControl's own code is under the [MIT licence](LICENSE).
+
+The app also uses OpenCV, NumPy, SciPy, scikit-learn, Qt for Python (LGPL 3.0), pycaw and comtypes. The installed app includes all their licences in `THIRD_PARTY_NOTICES.txt`.

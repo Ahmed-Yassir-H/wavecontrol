@@ -1,13 +1,20 @@
 """Turns a picture into 21 points per hand. Only this file knows about MediaPipe."""
 
+import sys
 from dataclasses import dataclass
+from types import ModuleType
 from typing import Literal, Protocol
-
-import mediapipe as mp
-from mediapipe.tasks.python import BaseOptions, vision
 
 from wavecontrol.camera import Image
 from wavecontrol.model import MODEL_PATH, is_genuine
+
+# MediaPipe also loads a microphone library and a library for charts. This app needs neither, and
+# without them it starts faster and has no way to reach the microphone.
+for _unused in ("sounddevice", "matplotlib", "matplotlib.pyplot"):
+    sys.modules.setdefault(_unused, ModuleType(_unused))
+
+import mediapipe as mp  # noqa: E402
+from mediapipe.tasks.python import BaseOptions, vision  # noqa: E402
 
 POINTS_PER_HAND = 21
 

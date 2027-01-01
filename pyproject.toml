@@ -1,6 +1,6 @@
 [project]
 name = "wavecontrol"
-version = "0.1.0"
+version = "1.0.0"
 description = "Control slides, volume and music with hand gestures. All video stays on your computer."
 readme = "README.md"
 license = "MIT"
@@ -21,6 +21,10 @@ dependencies = [
 wavecontrol = "wavecontrol.__main__:main"
 
 [dependency-groups]
+build = [
+    "pillow>=13.0.0",
+    "pyinstaller>=6.22.3",
+]
 dev = [
     "mypy>=2.5.0",
     "psutil>=7.2.2",
@@ -47,6 +51,7 @@ select = ["E", "F", "I", "B", "UP", "S", "PTH", "RUF"]
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["S101", "S105", "S311", "S603", "S607"]
 "scripts/*" = ["S603", "S607", "T201"]
+"scripts/make_demo.py" = ["E402"]  # It first adds the folder with the painted hands.
 
 [tool.mypy]
 mypy_path = ["scripts", "tests"]
@@ -55,7 +60,7 @@ platform = "win32"
 files = ["src", "tests", "scripts"]
 
 [[tool.mypy.overrides]]
-module = ["mediapipe.*", "pycaw.*", "sklearn.*"]
+module = ["PyInstaller.*", "mediapipe.*", "pycaw.*", "sklearn.*"]
 ignore_missing_imports = true
 
 # Only installed on Windows. Skipped, so that the check gives the same result everywhere.

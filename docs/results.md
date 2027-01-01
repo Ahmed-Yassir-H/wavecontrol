@@ -2,6 +2,20 @@
 
 Only real measurements are written here, including the bad ones.
 
+## Milestone 7: the installer (1 January 2027)
+
+The finished installer was tried on the developer's laptop by `scripts/build_app.py --try-installer`, without the camera.
+
+| | Measured |
+|---|---|
+| Setup file | 102 MB |
+| Installed app | 379 MB |
+| Time until the app runs | under 1 second |
+
+- After installing, the app found the hand tracking, the learned detector, custom gestures, the volume and the list of cameras. It opened no network connection in its first 5 seconds.
+- After removing it, no program files, Start menu entry or registry entry were left.
+- **Not tested yet:** a computer that never had Python or this project on it, another laptop, and the installed app with a real webcam.
+
 ## Milestone 6: long test and a trial run (1 January 2027)
 
 ### 30 minutes without a leak or a slowdown
