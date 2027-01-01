@@ -6,6 +6,8 @@ Control slides, volume and music with hand gestures in front of your webcam. Eve
 
 *The hand in this demo is painted, so no real person is shown. The app and the hand tracking are real.*
 
+**[Watch it with real hands](https://ahmedyassir.vercel.app/p/wavecontrol-1)** (21 seconds) or **[download it for Windows](https://github.com/Ahmed-Yassir-H/wavecontrol/releases/latest)**.
+
 ## The problem
 
 When you present or play music, your hands are often not at the keyboard. A webcam could see your hands instead. But a tool that reacts to every movement is worse than none, and video of your room is private. So WaveControl works offline and can do only seven harmless things.
