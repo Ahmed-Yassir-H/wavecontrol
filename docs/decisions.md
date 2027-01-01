@@ -147,6 +147,18 @@ The camera often loses a resting hand for a moment, in the middle of the picture
 
 A hand on its way to another gesture often looks pinched. So a pinch must start calmly, and the volume changes only after a clear movement up or down.
 
+A live try showed that people raise the hand first and then form the shape. So there are 1.5 seconds for that. For the training people this raised false fists from 10 to 12 per hour, and false play/pause from 1 to 2.
+
 Longer holds can feel slow, so the status label says "keep holding" as soon as a gesture is noticed.
 
 Pointing no longer has to go upwards, because many people point at the screen.
+
+## 32. Volunteers stay anonymous by design
+
+The tool never asks for a name, and keeps no pictures, no hand points and no exact date. So nobody can be found in the results, not even by us. The price is that a person cannot ask for deletion later. That is why everybody decides at the end of the session, after seeing what was done.
+
+A person is in one group forever: test, tuning or developer. Nothing is preselected, because the first trial run was nearly counted as a test person by accident.
+
+## 33. Painted hands for the long test
+
+The hand tracking recognises a painted open palm and a pointing finger. So the complete app, from the picture to the action, can run for 30 minutes without a camera, and also on GitHub. Painted hands prove that the parts work together. They say nothing about accuracy.

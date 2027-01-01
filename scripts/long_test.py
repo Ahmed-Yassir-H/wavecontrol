@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from statistics import mean, median
 
+import numpy as np
 import psutil
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -28,13 +29,14 @@ SCENE_SECONDS = 3.0
 
 @dataclass(frozen=True)
 class Minute:
-    memory_mb: float
+    memory_mb: float  # Reserved by the app. What Windows shows first can shrink by itself.
     threads: int
     handles: int
     processor: float  # Share of the whole computer.
     pictures: int
     found: float  # Share of pictures with a hand.
     delay_ms: float
+    laptop_ms: float  # A fixed calculation. Slower means that the computer itself is slower.
 
 
 def judge(minutes: Sequence[Minute]) -> list[str]:
@@ -53,7 +55,9 @@ def judge(minutes: Sequence[Minute]) -> list[str]:
     if after - before > MOST_MEMORY_MB:
         problems.append(f"Memory grew from {before:.0f} to {after:.0f} MB.")
     before, after = change(lambda m: m.delay_ms)
-    if after > before * MOST_DELAY + 2:
+    laptop_before, laptop_after = change(lambda m: m.laptop_ms)
+    # A warm or busy computer makes everything slower. Only what is left is the app's fault.
+    if after * laptop_before / laptop_after > before * MOST_DELAY:
         problems.append(f"The delay grew from {before:.1f} to {after:.1f} ms.")
     before, after = change(lambda m: m.threads)
     if after - before > MOST_THREADS:
@@ -62,6 +66,23 @@ def judge(minutes: Sequence[Minute]) -> list[str]:
     if after < 0.8 * before:
         problems.append(f"Pictures per minute fell from {before:.0f} to {after:.0f}.")
     return problems
+
+
+def own_memory(process: psutil.Process) -> float:
+    memory = process.memory_info()
+    return float(getattr(memory, "private", memory.rss)) / 1e6
+
+
+def fixed_calculation() -> float:
+    """Milliseconds for always the same work. The best of several tries."""
+    numbers = np.random.default_rng(0).random((300, 300))
+    times = []
+    for _ in range(15):
+        begin = time.perf_counter()
+        for _ in range(4):
+            numbers @ numbers
+        times.append((time.perf_counter() - begin) * 1000)
+    return median(times)
 
 
 def main() -> int:
@@ -156,7 +177,10 @@ def main() -> int:
         me = psutil.Process()
         me.cpu_percent()
         minutes: list[Minute] = []
-        print("minute  memory  threads  handles  processor  pictures  hand   delay", flush=True)
+        print(
+            "minute  memory  threads  handles  processor  pictures  hand   delay  laptop",
+            flush=True,
+        )
         for number in range(1, options.minutes + 1):
             last, delays, found = None, [], 0
             end = time.monotonic() + options.minute
@@ -173,18 +197,20 @@ def main() -> int:
                 app.close()
                 return 1
             minute = Minute(
-                memory_mb=me.memory_info().rss / 1e6,
+                memory_mb=own_memory(me),
                 threads=me.num_threads(),
                 handles=me.num_handles() if sys.platform == "win32" else 0,
                 processor=me.cpu_percent() / 100 / (psutil.cpu_count() or 1),
                 pictures=len(delays),
                 found=found / max(1, len(delays)),
                 delay_ms=median(delays) if delays else 0.0,
+                laptop_ms=fixed_calculation(),
             )
             minutes.append(minute)
             print(
                 f"{number:6}{minute.memory_mb:7.0f}M{minute.threads:9}{minute.handles:9}"
-                f"{minute.processor:11.0%}{minute.pictures:10}{minute.found:6.0%}{minute.delay_ms:6.1f}ms",
+                f"{minute.processor:11.0%}{minute.pictures:10}{minute.found:6.0%}{minute.delay_ms:6.1f}ms"
+                f"{minute.laptop_ms:6.2f}ms",
                 flush=True,
             )
             # Like a real user: hide and show the window, change the mode, restart the camera.

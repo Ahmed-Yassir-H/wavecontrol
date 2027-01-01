@@ -2,7 +2,7 @@
 
 Control slides, volume and music with hand gestures in front of your webcam. All video is processed on your own computer and never saved or sent.
 
-**Status:** early development, milestone 5 of 7. Gestures control real slides, music and volume. On 13 people it had never seen, it recognised 75% of swipes, with about 5 false ones per hour. Our goals are 95% and 2: see [results](docs/results.md).
+**Status:** early development, milestone 6 of 7. Gestures control real slides, music and volume. On 13 people it had never seen, it recognised 75% of swipes, with about 5 false ones per hour. Our goals are 95% and 2: see [results](docs/results.md).
 
 ## Set up (Windows 11)
 
@@ -63,6 +63,15 @@ uv run python scripts/check.py
 ```
 
 No check needs a camera, and none of them changes your real volume or slides.
+
+## Measure
+
+| What | Command |
+|---|---|
+| Test with a volunteer: read the [guide](docs/volunteers.md) first | `uv run python scripts/volunteer_test.py` |
+| Report with confusion matrix | `uv run python scripts/benchmark.py` |
+| Memory leaks and slowdowns, 30 minutes | `uv run python scripts/long_test.py` |
+| Swipes on public data, see [scoring](docs/scoring.md) | `uv run python scripts/evaluate.py` |
 
 To scan for secrets and personal data before every push, install [gitleaks](https://github.com/gitleaks/gitleaks) and run this once:
 

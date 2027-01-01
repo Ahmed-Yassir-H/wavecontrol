@@ -307,7 +307,7 @@ def test_range_is_wider_when_people_differ() -> None:
 
 
 def minutes(**growth: float) -> list[Minute]:
-    start = Minute(200, 30, 400, 0.2, 1800, 0.7, 20)
+    start = Minute(200, 30, 400, 0.2, 1800, 0.7, 20, 2)
     return [
         replace(start, **{key: getattr(start, key) + step * n for key, step in growth.items()})
         for n in range(30)
@@ -320,6 +320,10 @@ def test_steady_app_passes_and_problems_are_named() -> None:
     assert "delay grew" in judge(minutes(delay_ms=1))[0]
     assert "Threads grew" in judge(minutes(threads=1))[0]
     assert "Pictures per minute fell" in judge(minutes(pictures=-40))[0]
+
+
+def test_a_slower_laptop_is_not_blamed_on_the_app() -> None:
+    assert judge(minutes(delay_ms=1, laptop_ms=0.1)) == []
 
 
 def test_memory_of_the_warm_up_does_not_count() -> None:
