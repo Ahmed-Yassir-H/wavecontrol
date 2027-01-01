@@ -2,7 +2,7 @@
 
 Control slides, volume and music with hand gestures in front of your webcam. All video is processed on your own computer and never saved or sent.
 
-**Status:** early development, milestone 5 of 7. Gestures control real slides, music and volume. Swipes are much better since the camera runs at full speed in dim light, but not fully reliable yet: see [results](docs/results.md).
+**Status:** early development, milestone 5 of 7. Gestures control real slides, music and volume. On 13 people it had never seen, it recognised 75% of swipes, with about 5 false ones per hour. Our goals are 95% and 2: see [results](docs/results.md).
 
 ## Set up (Windows 11)
 

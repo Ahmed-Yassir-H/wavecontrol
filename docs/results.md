@@ -2,6 +2,51 @@
 
 Only real measurements are written here, including the bad ones.
 
+## Final test on 13 unseen people (1 January 2027)
+
+These are our first fair results for other people. The app was frozen at commit `2fcbd7d`, and the 13 test people of IPN HandS were used once, by the rules in [scoring.md](scoring.md). The app works on recorded hand points here, not on live video.
+
+| | Goal | Result |
+|---|---|---|
+| Swipes recognised, with the right direction | 95% | **75%** (95% range 60% to 86%), missed |
+| False swipes per hour of natural movement | fewer than 2 | **5.0** (3 in 36 minutes), missed |
+
+| The person did | Seen as left | Seen as right | Missed |
+|---|---|---|---|
+| Swipe left (52) | 37 | 2 | 13 |
+| Swipe right (52) | 0 | 41 | 11 |
+
+- **People differ a lot.** The middle person had 88% recognised, the best 100%, and the worst 0%.
+- **Time** from the start of a swipe until it counts: 0.50 seconds for the middle swipe. This leaves out the delay of camera and hand tracking.
+- **Pointing** was recognised in 40% of its pictures. This is weak.
+- **Other false triggers** per hour of natural movement: fist 6.6 (4 times), volume 8.3 (5), laser 3.3 (2), play/pause none.
+- With only 36 minutes of natural movement, one more or one less mistake changes these numbers a lot.
+- In these recordings people make gestures all the time and keep their hands in view. Everyday use may be calmer or not. We have not measured it.
+- Open palm, fist and pinch are not in the data as gestures, so nobody knows yet how well they work for other people.
+
+### How we got there, on the 37 training people
+
+Every person is judged by a detector that did not learn from them.
+
+| | Before | After |
+|---|---|---|
+| Swipes recognised | 13% | 66% |
+| Swipes seen in the wrong direction | 19 of 288 | 1 of 288 |
+| False swipes per hour | 38 | 3.8 |
+| False play/pause per hour | 16 | 1.1 |
+| False fist per hour | 109, counted too often | 10, half of them from one person |
+| Accidental volume per hour | 45 | 10 |
+| Pointing recognised | 35% | 46% |
+
+The hold times and the open-hand rule were chosen with all training people, so their "after" numbers are a little too good.
+
+What we learned on the way:
+
+- The first rules fitted only the developer. Other people start with a closed hand and open it while they swipe.
+- A detector that learned only from these people found **none** of the developer's swipes. So the app now accepts both ways.
+- Judging only the path of the hand, without the fingers, did not work: 4 to 18% at the same number of mistakes.
+- Three detectors that vote, and more varied training data, were not better than one simple detector.
+
 ## Milestone 5: settings and custom gestures (1 January 2027)
 
 **Live try:** the developer went through the setup and used swipes, open palm, pinch, point and fist in the app. The first try failed: on a laptop with 150% text size the setup was too high, and its buttons were hidden. This was fixed and tried again. **No custom gesture was recorded in the live try**, so recording one has only been tested with made-up hands.

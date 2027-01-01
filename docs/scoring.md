@@ -59,3 +59,7 @@ All of these were made on 1 January 2027, after looking at the **training** peop
 6. **Hold times, pinch and pointing** were also adjusted with the training people: see decisions 30 and 31.
 
 The learned detector is judged fairly on the training people, but the changes in points 5 and 6 were chosen with all of them. So the false triggers of the training people are a little too good. Only the test people can show the real number.
+
+## Use of the test people
+
+Used once, on 1 January 2027, at commit `2fcbd7d`. The [results](results.md) were published as they were. Any later change can only be judged with other people, such as our own volunteers.
