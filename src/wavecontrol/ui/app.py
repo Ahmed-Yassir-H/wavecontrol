@@ -121,7 +121,9 @@ class App(QObject):
         if setup != self.engine.controller.setup:
             self.engine.controller.setup = setup
         apply_theme(settings.theme)
-        self.window.show_custom_names({g.number: g.name for g in self.custom.all})
+        names = {gesture.number: gesture.name for gesture in self.custom.all}
+        self.window.show_custom_names(names)
+        self.background.show_custom_names(names)
         self._show_shortcut()
         camera = (settings.camera, settings.camera_name)
         if camera != (self._used.camera, self._used.camera_name) and (

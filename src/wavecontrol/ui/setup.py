@@ -32,12 +32,12 @@ from wavecontrol.ui.words import GESTURES
 
 MEASURE_PICTURES = 40
 TIPS = {
-    Gesture.SWIPE_RIGHT: "Open hand. Rest for a moment, swipe right, then lower your hand.",
+    Gesture.SWIPE_RIGHT: "Show your open palm and swipe right, or throw your closed hand open.",
     Gesture.SWIPE_LEFT: "The same to the left.",
-    Gesture.OPEN_PALM: "Hold an open hand still for one second.",
+    Gesture.OPEN_PALM: "Raise an open palm and hold it still for 1.5 seconds.",
     Gesture.PINCH: "Keep thumb and index finger together, and move up or down.",
     Gesture.POINT: "Point with your index finger, and move the red dot.",
-    Gesture.FIST: "Hold a fist for one second. Again turns the gestures back on.",
+    Gesture.FIST: "Raise a fist and hold it for 1 second. Again turns the gestures back on.",
 }
 WELCOME, CAMERA, DISTANCE, PRACTICE, READY = range(5)
 
@@ -161,7 +161,10 @@ class SetupDialog(LiveDialog):
             widgets.append(label)
         self._show_ticks()
         return self._page(
-            "Practise the gestures", "Try them in any order. You can skip some.", *widgets
+            "Practise the gestures",
+            "Raise your hand for each gesture, and lower it afterwards. A hand that stays in the "
+            "picture must hold longer, because resting hands often look like a gesture.",
+            *widgets,
         )
 
     def _ready(self) -> QWidget:

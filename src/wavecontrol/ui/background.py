@@ -16,10 +16,11 @@ from PySide6.QtGui import (
 from PySide6.QtWidgets import QLabel, QMenu, QSystemTrayIcon, QWidget
 
 from wavecontrol.actions import ActionLog
-from wavecontrol.control import Mode
+from wavecontrol.control import Mode, Status
 from wavecontrol.engine import Engine, Result, SpeedMeter, State
+from wavecontrol.gestures import Gesture
 from wavecontrol.ui.theme import AMBER, GREY, RED
-from wavecontrol.ui.words import MODES, status_line
+from wavecontrol.ui.words import MODES, gesture_name, status_line
 
 # These windows are above all others, never take the keyboard, and let clicks through.
 FLOATING = (
@@ -30,6 +31,13 @@ FLOATING = (
     | Qt.WindowType.WindowDoesNotAcceptFocus
 )
 SHOW_ACTION_FOR = 40  # Turns of the timer: 1.2 seconds.
+MORE_THAN_A_MOMENT = 0.2  # Share of the hold time. Most hands show some shape for an instant.
+
+
+def is_being_held(status: Status) -> bool:
+    """True for gestures that take a while. A pinch and pointing start almost at once."""
+    is_slow = status.gesture not in (None, Gesture.PINCH, Gesture.POINT)
+    return is_slow and MORE_THAN_A_MOMENT < status.hold < 1
 
 
 class StatusPill(QLabel):
@@ -131,6 +139,7 @@ class Background(QObject):
         self._log = action_log
         self._actions_seen = action_log.count
         self._show_action = 0
+        self._custom_names: dict[str, str] = {}
         self._meter = SpeedMeter()
         self._last: Result | None = None
         self._icons = {colour: make_icon(colour) for colour in (RED, GREY, AMBER)}
@@ -179,6 +188,9 @@ class Background(QObject):
         self.pill.show()
         self._timer.start(30)
 
+    def show_custom_names(self, names: dict[str, str]) -> None:
+        self._custom_names = names
+
     def refresh(self) -> None:
         state, mode = self._engine.state, self._engine.controller.mode
         result = self._engine.latest
@@ -202,6 +214,10 @@ class Background(QObject):
             self._show_action -= 1
             if self._log.lines and state is State.ON:
                 text = f"{text}  |  {self._log.lines[-1]}"
+        elif result and is_being_held(result.status):
+            # Shows at once that the gesture was noticed, also while the window is hidden.
+            name = gesture_name(result.status.gesture or "", self._custom_names)
+            text = f"{status}  |  {name}: keep holding"
         self.pill.show_text(text, colour)
         if colour != self._colour:
             self._colour = colour
