@@ -40,7 +40,9 @@ class Reading:
     size: float  # From the wrist to the middle knuckle.
     fingertip: tuple[float, float]  # Tip of the middle finger.
     still_pinched: bool  # A looser check, for a pinch that has already started.
-    fingers_open: bool
+    reach: tuple[float, ...]  # How straight each finger is, from index to little finger.
+    gap: float  # Between thumb and index fingertip, in palm sizes.
+    palm_width: float  # In palm sizes. Small when the hand is seen from its edge.
     pointing_at: tuple[float, float]  # Index fingertip, from 0 to 1 across the picture.
     hand: Hand
 
@@ -79,6 +81,7 @@ def read_hand(hand: Hand, aspect: float) -> Reading:
         Gesture.OPEN_PALM: min(
             rises(min(reach), 1.0, 1.2),
             rises(palm_width, 0.3, 0.55),  # The palm faces the camera, not its edge.
+            falls(palm_width, 1.0, 1.2),  # And it is not tipped towards the camera.
             rises(gap, 0.5, 0.8),  # A hand around a cup has the thumb near the fingers.
             rises(middle_up, 0.2, 0.5),
         ),
@@ -89,7 +92,8 @@ def read_hand(hand: Hand, aspect: float) -> Reading:
             # Strict, because a hand on the face is half curled. Many people cannot curl the
             # little finger as far as the others, so it gets more room.
             falls(max(others[0], others[1], others[2] - 0.15), 0.72, 0.88),
-            rises(index_up, 0.3, 0.6),
+            # Many people point at the screen, so the finger looks short or goes sideways.
+            rises(index_up, -0.5, -0.2),
             rises(gap, 0.5, 0.75),  # A half-open pinch is not pointing.
         ),
         Gesture.PINCH: min(
@@ -111,7 +115,9 @@ def read_hand(hand: Hand, aspect: float) -> Reading:
         size=size,
         fingertip=p[MIDDLE_TIP],
         still_pinched=gap < 0.5 and index > 0.9 and pinch_others > 0.5,
-        fingers_open=min(reach) > 1.1,
+        reach=tuple(reach),
+        gap=gap,
+        palm_width=palm_width,
         pointing_at=(tip.x, tip.y),
         hand=hand,
     )

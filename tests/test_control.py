@@ -1,5 +1,7 @@
 """Every gesture, hold time, cooldown and mode, with made-up hands and fake actions."""
 
+import math
+
 import pytest
 
 from made_up_hands import Shape, Stage, make_hand
@@ -146,7 +148,7 @@ def test_slow_and_vertical_movement_are_not_swipes() -> None:
 @pytest.mark.parametrize("mode", [Mode.SLIDES, Mode.MUSIC])
 def test_open_palm_fires_once_after_the_hold_time(fps: int, mode: Mode) -> None:
     stage = Stage(fps, mode)
-    stage.hold(0.8, "palm")
+    stage.hold(1.3, "palm")
     assert stage.fired == []
     stage.hold(0.5, "palm")
     assert stage.fired == [Action.PLAY_PAUSE]
@@ -154,18 +156,56 @@ def test_open_palm_fires_once_after_the_hold_time(fps: int, mode: Mode) -> None:
     assert stage.fired == [Action.PLAY_PAUSE], "it must not repeat while held"
 
 
-def test_open_palm_can_fire_again_after_relaxing() -> None:
+def test_open_palm_can_fire_again_after_lowering_the_hand() -> None:
     stage = Stage()
-    stage.hold(1.3, "palm")
-    stage.hold(0.6, "half")
-    stage.hold(1.3, "palm")
+    for _ in range(2):
+        stage.hold(1.8, "palm")
+        stage.nothing(1.1)
     assert stage.fired == [Action.PLAY_PAUSE] * 2
+
+
+@pytest.mark.parametrize("fps", FRAME_RATES)
+@pytest.mark.parametrize("shape", ["palm", "fist"])
+def test_a_hand_that_was_already_in_view_must_hold_longer(fps: int, shape: Shape) -> None:
+    """Resting hands often look like a palm or a fist, so a raised hand is trusted more."""
+    stage = Stage(fps)
+    stage.hold(1, "half")
+    stage.hold(2.2, shape)
+    assert stage.nothing_happened()
+    stage.hold(1.2, shape)
+    assert len(stage.fired) + stage.switched == 1
+
+
+@pytest.mark.parametrize("shape", ["palm", "fist"])
+def test_a_resting_hand_that_was_lost_for_a_moment_was_not_raised(shape: Shape) -> None:
+    stage = Stage()
+    stage.hold(1, "half")
+    stage.nothing(0.7)  # The camera often loses a resting hand like this.
+    stage.hold(2.2, shape)
+    assert stage.nothing_happened()
+
+
+def test_a_hand_that_was_lowered_quickly_counts_as_raised() -> None:
+    """It disappears at the bottom of the picture, and not in the middle."""
+    stage = Stage()
+    stage.hold(1, "half")
+    stage.play(0.3, lambda t: (make_hand("half", 0.5, 0.5 + 1.3 * t),))
+    stage.nothing(0.5)
+    stage.play(0.3, lambda t: (make_hand("fist", 0.5, 0.85 - 1.1 * t),))
+    assert not stage.hold(1.3, "fist").enabled
+
+
+def test_a_palm_that_moves_first_still_counts_as_raised() -> None:
+    stage = Stage()
+    stage.play(0.6, lambda t: (make_hand("palm", 0.5, 0.8 - 0.5 * t),))
+    stage.hold(1.8, "palm")
+    assert stage.fired == [Action.PLAY_PAUSE]
 
 
 def test_open_palm_cooldown() -> None:
     stage = Stage(limits=Limits(palm_hold=0.3, palm_cooldown=3))
     stage.hold(0.5, "palm")
-    stage.hold(0.4, "half")
+    stage.nothing(1.1)
     stage.hold(0.6, "palm")
     assert stage.fired == [Action.PLAY_PAUSE]
 
@@ -199,17 +239,18 @@ def test_fist_turns_everything_off_and_on(fps: int) -> None:
     stage.hold(1, "point")
     assert stage.fake.commands == [], "nothing may happen while gestures are off"
 
+    stage.nothing(1.1)
     assert stage.hold(1.4, "fist").enabled
-    stage.hold(0.6, "half")
-    stage.hold(1.4, "palm")
+    stage.nothing(1.1)
+    stage.hold(1.8, "palm")
     assert stage.fired == [Action.PLAY_PAUSE]
 
 
 def test_fist_cooldown() -> None:
-    stage = Stage()
+    stage = Stage(limits=Limits(fist_cooldown=5))
     stage.hold(1.2, "fist")
-    stage.hold(0.3, "half")
-    stage.hold(1.1, "fist")
+    stage.nothing(1.1)
+    stage.hold(1.5, "fist")
     assert stage.switched == 1
 
 
@@ -219,11 +260,17 @@ def test_pinch_changes_the_volume(fps: int, direction: int, sign: int) -> None:
     stage = Stage(fps)
     stage.hold(0.6, "pinch")
     assert stage.volume == 0, "holding still changes nothing"
-    # Two palms in two seconds, at 20% per palm.
+    # Two palms in two seconds, at 20% per palm. The first 0.3 palms only start the change.
     stage.play(2, lambda t: (make_hand("pinch", 0.5, 0.5 + direction * 0.22 * t),))
     stage.hold(0.5, "pinch", 0.5, 0.5 + direction * 0.44)
-    assert stage.volume == pytest.approx(sign * 0.4, abs=0.04)
+    assert stage.volume == pytest.approx(sign * 0.34, abs=0.04)
     assert stage.fired == []
+
+
+def test_a_resting_pinch_that_drifts_does_not_change_the_volume() -> None:
+    stage = Stage()
+    stage.play(8, lambda t: (make_hand("pinch", 0.5, 0.5 + 0.05 * math.sin(t)),))
+    assert stage.volume == 0
 
 
 def test_a_short_pinch_does_nothing() -> None:
@@ -299,14 +346,14 @@ def test_changing_the_mode_forgets_a_half_finished_hold() -> None:
     stage = Stage(mode=Mode.SLIDES)
     stage.hold(0.8, "palm")
     stage.controller.mode = Mode.MUSIC
-    stage.hold(0.5, "palm")
+    stage.hold(1.2, "palm")
     assert stage.fired == []
-    stage.hold(0.7, "palm")
+    stage.hold(0.6, "palm")
     assert stage.fired == [Action.PLAY_PAUSE]
 
 
 def test_different_actions_need_a_short_break() -> None:
-    limits = Limits(palm_hold=0.2, between_actions=2, palm_after_swipe=0)
+    limits = Limits(palm_hold=0.2, palm_hold_in_view=0.2, between_actions=2, palm_after_swipe=0)
     stage = Stage(limits=limits)
     stage.swipe(0.35, 0.7, rest=0.25)
     first = len(stage.fired)
@@ -338,7 +385,7 @@ def test_swipe_distance_can_be_changed(distance: float, count: int) -> None:
 
 def test_status_shows_gesture_confidence_and_progress() -> None:
     stage = Stage()
-    status = stage.hold(0.5, "palm")
+    status = stage.hold(0.8, "palm")
     assert status.gesture is Gesture.OPEN_PALM
     assert status.confidence > 0.8
     assert 0.3 < status.hold < 0.6

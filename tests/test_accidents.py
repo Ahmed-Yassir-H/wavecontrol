@@ -177,14 +177,14 @@ def test_the_order_of_the_hands_does_not_matter() -> None:
         return pair if round(t * 30) % 2 else pair[::-1]
 
     stage.hold(0.1, "palm", 0.3)
-    stage.play(1.5, hands)
+    stage.play(2, hands)
     assert stage.fired == [Action.PLAY_PAUSE]
 
 
 def test_another_hand_does_not_finish_the_first_ones_hold() -> None:
     stage = Stage()
-    stage.hold(0.8, "palm", 0.2)
-    stage.hold(0.8, "palm", 0.8)
+    stage.hold(1.3, "palm", 0.2)
+    stage.hold(1.3, "palm", 0.8)
     assert stage.fired == []
 
 
@@ -196,7 +196,7 @@ def test_someone_far_away_is_ignored() -> None:
 
 def test_five_pictures_per_second_is_slow_but_safe() -> None:
     stage = Stage(fps=5)
-    stage.hold(1.6, "palm")
+    stage.hold(2.4, "palm")
     assert stage.fired == [Action.PLAY_PAUSE]
     calm = Stage(fps=5)
     calm.play(10, lambda t: (make_hand("palm", 0.5 + 0.08 * math.sin(9 * t)),))
@@ -205,15 +205,15 @@ def test_five_pictures_per_second_is_slow_but_safe() -> None:
 
 def test_a_frozen_camera_does_not_finish_a_hold() -> None:
     stage = Stage()
-    stage.hold(0.5, "palm")
+    stage.hold(1, "palm")
     stage.time += 3  # No pictures arrive for 3 seconds.
-    stage.hold(0.5, "palm")
+    stage.hold(1, "palm")
     assert stage.fired == []
 
 
 def test_hand_lost_for_two_pictures_does_not_restart_a_hold() -> None:
     stage = Stage()
-    stage.hold(0.6, "palm")
+    stage.hold(0.9, "palm")
     stage.nothing(2 / 30)
-    stage.hold(0.6, "palm")
+    stage.hold(0.9, "palm")
     assert stage.fired == [Action.PLAY_PAUSE]

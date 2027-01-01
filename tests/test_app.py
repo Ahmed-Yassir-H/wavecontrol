@@ -26,7 +26,7 @@ from test_custom import numbers
 from test_desktop import FakeSystem
 from wavecontrol.actions import Action
 from wavecontrol.camera import Camera
-from wavecontrol.control import Mode
+from wavecontrol.control import Limits, Mode
 from wavecontrol.custom import Examples
 from wavecontrol.desktop import DesktopActions, Key
 from wavecontrol.engine import State
@@ -182,14 +182,14 @@ def test_general_settings_are_used_and_saved(app: App, world: World) -> None:
     assert (now.hand, now.sensitivity, now.theme) == (HandChoice.LEFT, 5, Theme.DARK)
     setup = app.engine.controller.setup
     assert setup.side == "left"
-    assert setup.limits.palm_hold < 1
+    assert setup.limits.palm_hold < Limits().palm_hold
 
 
 def test_only_the_chosen_hand_is_followed(app: App, world: World, qtbot: QtBot) -> None:
     choose(settings_of(app).hand, HandChoice.LEFT)
     world.show(make_hand("palm", side="right"))
     app.window.button.click()
-    qtbot.wait(1400)
+    qtbot.wait(2200)
     assert world.system.pressed == []
     world.show(make_hand("palm", side="left"))
     qtbot.waitUntil(lambda: world.system.pressed == [Key.PLAY_PAUSE])
@@ -408,10 +408,10 @@ def test_a_hold_that_began_in_practice_does_not_end_in_a_real_action(
     qtbot.waitUntil(lambda: app.engine.state is State.ON)
     app.window.try_gestures.click()
     world.show(make_hand("palm"))
-    qtbot.wait(700)
+    qtbot.wait(1000)
     assert app.live
     app.live.accept()
-    qtbot.wait(700)  # Together longer than the hold time.
+    qtbot.wait(1000)  # Together longer than the hold time.
     assert world.system.pressed == []
     assert app.engine.state is State.ON, "the camera was on before"
     qtbot.waitUntil(lambda: world.system.pressed == [Key.PLAY_PAUSE])

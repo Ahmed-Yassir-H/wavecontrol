@@ -3,7 +3,7 @@ from PySide6.QtCore import Qt
 from pytestqt.qtbot import QtBot
 
 from fakes import FakeCamera, FakeTracker, make_engine
-from made_up_hands import make_hand
+from made_up_hands import Shape, make_hand
 from wavecontrol.actions import Action, ActionLog, Command
 from wavecontrol.control import Controller, Mode
 from wavecontrol.engine import Engine, State
@@ -83,6 +83,30 @@ def test_pill_shows_the_last_action_for_a_moment(qtbot: QtBot) -> None:
     log.perform(Command(Action.NEXT_SLIDE))
     qtbot.waitUntil(lambda: "Next slide" in background.pill.text())
     qtbot.waitUntil(lambda: background.pill.text() == "Camera on, Slides")
+    engine.stop()
+    background.close()
+
+
+def test_pill_shows_at_once_that_a_held_gesture_was_noticed(qtbot: QtBot) -> None:
+    engine = make_engine(slow_camera(), FakeTracker((make_hand("palm"),)))
+    background = show_background(engine)
+    engine.start()
+    qtbot.waitUntil(lambda: "Open palm: keep holding" in background.pill.text())
+    assert engine.latest is not None
+    assert engine.latest.status.fired is None
+    engine.stop()
+    background.close()
+
+
+@pytest.mark.parametrize("shape", ["pinch", "point", "half"])
+def test_pill_stays_calm_for_other_hands(qtbot: QtBot, shape: Shape) -> None:
+    engine = make_engine(slow_camera(), FakeTracker((make_hand(shape),)))
+    background = show_background(engine)
+    engine.start()
+    qtbot.waitUntil(lambda: background.pill.text() == "Camera on, Slides")
+    for _ in range(20):
+        qtbot.wait(30)
+        assert "keep holding" not in background.pill.text()
     engine.stop()
     background.close()
 

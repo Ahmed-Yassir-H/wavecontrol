@@ -268,7 +268,7 @@ def test_changing_between_custom_gestures_starts_the_hold_again(two: CustomGestu
 
 def test_built_in_gestures_still_work_beside_custom_ones(two: CustomGestures) -> None:
     stage = stage_with(two, Action.NEXT_TRACK)
-    stage.hold(1.3, "palm")
+    stage.hold(1.8, "palm")
     assert stage.fired == [Action.PLAY_PAUSE]
     assert stage.statuses[-1].gesture is Gesture.OPEN_PALM
 

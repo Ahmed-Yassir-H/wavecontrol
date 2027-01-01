@@ -98,10 +98,13 @@ class Settings:
             confidence=min(0.75, normal.confidence * (1 + (factor - 1) / 2)),
             palm_hold=normal.palm_hold * factor,
             fist_hold=normal.fist_hold * factor,
+            palm_hold_in_view=normal.palm_hold_in_view * factor,
+            fist_hold_in_view=normal.fist_hold_in_view * factor,
             pinch_hold=normal.pinch_hold * factor,
             point_hold=normal.point_hold * factor,
             custom_hold=normal.custom_hold * factor,
             swipes=replace(swipes, distance=swipes.distance * factor),
+            throw_sure=min(0.95, normal.throw_sure * (1 + (factor - 1) / 3)),
         )
 
     def smallest_hand(self) -> float:

@@ -2,6 +2,9 @@
 
 Usage: uv run python scripts/evaluate.py            training people, as often as needed
        uv run python scripts/evaluate.py --final    test people, meant to be used once
+
+The throw detector of the app learned from the training people, so it knows them. To be fair, each
+of them is judged by another detector that learned only from the others.
 """
 
 import argparse
@@ -12,7 +15,7 @@ import time
 from collections import Counter
 from collections.abc import Sequence
 from concurrent.futures import ProcessPoolExecutor
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import partial
 from pathlib import Path
 from statistics import median
@@ -32,6 +35,7 @@ from ipn_data import (
 from wavecontrol.actions import Action, Command
 from wavecontrol.control import Controller, Limits, Mode
 from wavecontrol.gestures import Gesture
+from wavecontrol.throws import ThrowModel
 
 ROOT = Path(__file__).resolve().parents[1]
 USES = FOLDER / "test-uses.txt"
@@ -106,9 +110,12 @@ class _Watcher:
             self.events.append((self.now, name))
 
 
-def play(video: Video, limits: Limits) -> tuple[list[tuple[float, str]], list[str | None]]:
+def play(
+    video: Video, limits: Limits, model: ThrowModel | None = None
+) -> tuple[list[tuple[float, str]], list[str | None]]:
     watcher = _Watcher()
     controller = Controller(watcher, Mode.SLIDES, limits)
+    controller.setup = replace(controller.setup, throw_model=model)
     seen = []
     for moment, hands in video.pictures():
         watcher.now = moment
@@ -116,12 +123,12 @@ def play(video: Video, limits: Limits) -> tuple[list[tuple[float, str]], list[st
         seen.append(status.gesture)
         if status.switched:
             watcher.events.append((moment, "fist switch"))
-            controller.reset()  # Turned on again at once: see docs/scoring.md.
+            controller.wake = True  # Turned on again at once: see docs/scoring.md.
     return watcher.events, seen
 
 
-def score_video(video: Video, limits: Limits) -> Score:
-    events, seen = play(video, limits)
+def score_video(video: Video, limits: Limits, model: ThrowModel | None = None) -> Score:
+    events, seen = play(video, limits, model)
     score = Score()
     used: set[int] = set()
     for segment in video.segments:
@@ -159,12 +166,29 @@ def score_video(video: Video, limits: Limits) -> Score:
     return score
 
 
-def score_people(videos: Sequence[Video], limits: Limits, workers: int) -> dict[str, Score]:
+def score_people(
+    videos: Sequence[Video], limits: Limits, workers: int, model: ThrowModel | None = None
+) -> dict[str, Score]:
     people: dict[str, Score] = {}
     with ProcessPoolExecutor(workers) as pool:
-        scores = pool.map(partial(score_video, limits=limits), videos, chunksize=4)
+        scores = pool.map(partial(score_video, limits=limits, model=model), videos, chunksize=4)
         for video, score in zip(videos, scores, strict=True):
             people[video.person] = people.get(video.person, Score()) + score
+    return people
+
+
+def score_training_people(
+    videos: Sequence[Video], limits: Limits, workers: int
+) -> dict[str, Score]:
+    """Nobody is judged by a detector that learned from them."""
+    from train_throws import find_all_moments, groups_of_people, learn, readable
+
+    everything = find_all_moments(videos)
+    people: dict[str, Score] = {}
+    for aside in groups_of_people(videos):
+        model = readable(learn([m for m in everything if m.person not in aside]))
+        theirs = [video for video in videos if video.person in aside]
+        people |= score_people(theirs, limits, workers, model)
     return people
 
 
@@ -252,8 +276,11 @@ def main() -> int:
         if problem:
             print(problem)
             return 1
-    videos = read_split("test" if options.final else "train")
-    print(report(score_people(videos, Limits(), WORKERS)))
+    if options.final:
+        people = score_people(read_split("test"), Limits(), WORKERS)
+    else:
+        people = score_training_people(read_split("train"), Limits(), WORKERS)
+    print(report(people))
     return 0
 
 

@@ -28,6 +28,13 @@ def test_each_shape_is_recognised(
     assert all(score < 0.4 for gesture, score in scores.items() if gesture is not wanted)
 
 
+@pytest.mark.parametrize("tilt", [-80, 80])
+def test_pointing_sideways_counts(tilt: float) -> None:
+    """Many people do not point upwards, but at the screen or to the side."""
+    scores = read_hand(make_hand("point", tilt=tilt), ASPECT).scores
+    assert scores[Gesture.POINT] >= 0.8
+
+
 @pytest.mark.parametrize("shape", ["half", "cup", "edge"])
 @pytest.mark.parametrize("side", ["left", "right"])
 def test_everyday_shapes_are_not_gestures(shape: Shape, side: Literal["left", "right"]) -> None:

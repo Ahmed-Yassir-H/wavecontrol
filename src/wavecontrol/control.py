@@ -8,9 +8,10 @@ from typing import Protocol
 
 from wavecontrol.actions import Action, ActionPerformer, Command
 from wavecontrol.gestures import SHAPES, Gesture, Reading, distance
-from wavecontrol.main_hand import SMALLEST, MainHand
+from wavecontrol.main_hand import LEFT_AFTER, SMALLEST, MainHand
 from wavecontrol.smoothing import Smooth, SteadyPointer
 from wavecontrol.swipes import Swipe, SwipeDetector, SwipeRules
+from wavecontrol.throws import ThrowDetector, ThrowModel
 from wavecontrol.tracking import Hand, Side
 
 
@@ -47,8 +48,12 @@ class Limits:
     """Times are in seconds."""
 
     confidence: float = 0.6
-    palm_hold: float = 1.0
+    # For a hand that is raised with this shape. Strangers' resting hands often look like a palm
+    # or a fist, but they were nearly always in the picture before, so those must hold longer.
+    palm_hold: float = 1.5
+    palm_hold_in_view: float = 2.5
     fist_hold: float = 1.0
+    fist_hold_in_view: float = 3.0  # A wrong fist turns everything off, so it needs the most care.
     custom_hold: float = 0.7
     pinch_hold: float = 0.3
     point_hold: float = 0.3
@@ -65,21 +70,36 @@ class Limits:
     # Shortest time between any two different actions.
     between_actions: float = 0.5
     swipes: SwipeRules = SwipeRules()  # noqa: RUF009 - it cannot be changed
+    throw_sure: float = 0.88  # How sure the learned detector must be: see throws.py.
     # Volume change for moving the hand by one palm, and the fastest change per second.
     volume_per_palm: float = 0.2
+    # A resting pinch drifts a little, in palm sizes. Only a clear movement starts the change.
+    volume_starts_at: float = 0.3
     volume_per_second: float = 0.5
 
 
 SHAPE_GAP = 0.2  # A shape may be lost this long without starting again.
+RAISED_WITHIN = 0.5  # A shape seen this soon after the hand appears was raised on purpose.
+# The camera often loses a resting hand for a moment, in the middle of the picture. That does not
+# make it a raised hand. A hand that was lowered disappears near the edge, or stays away longer.
+REALLY_GONE_AFTER = 1.0  # Seconds.
+NEAR_EDGE = 1.0  # Palm sizes.
 # How far a held hand may drift, in palm sizes: the palm, and the middle fingertip. In a small
 # wave the palm hardly moves but the fingertips do, so an open palm must be very still.
 # Nobody waves with a fist, and a fist looks smaller, so it gets more room.
 Drift = tuple[float, float]
 PALM_DRIFT: Drift = (0.15, 0.2)
 FIST_DRIFT: Drift = (0.5, 0.6)
+# A hand on its way to another gesture often looks pinched. A real pinch starts calmly.
+PINCH_DRIFT: Drift = (0.3, 0.4)
 LONGEST_PAUSE = 0.5  # Without pictures for this long, nothing is known about the hand.
 VOLUME_STEP = 0.02
 EDGE = 0.15  # The pointer reaches the edge of the screen before the edge of the picture.
+
+
+def is_near_edge(reading: Reading, aspect: float) -> bool:
+    x, y = reading.x, reading.y
+    return min(x, aspect - x, y, 1 - y) < NEAR_EDGE * reading.size
 
 
 def moved(start: Reading, now: Reading, allowed: Drift) -> bool:
@@ -90,17 +110,31 @@ def moved(start: Reading, now: Reading, allowed: Drift) -> bool:
 class Hold:
     """Measures how long a shape is held. It fires once, then waits until the hand relaxes."""
 
-    def __init__(self, seconds: float, allowed: Drift | None = None) -> None:
-        self._seconds = seconds
+    def __init__(
+        self,
+        seconds: float,
+        allowed: Drift | None = None,
+        if_in_view: float | None = None,
+        then_free: bool = False,
+    ) -> None:
+        """If_in_view is the time for a hand that was in the picture before, in another shape.
+
+        Then_free means that the hand may move after it has been still for long enough.
+        """
+        self._raised = seconds
+        self._in_view = seconds if if_in_view is None else if_in_view
         self._allowed = allowed
+        self._then_free = then_free
         self._armed = True
         self._clear()
 
     def _clear(self) -> None:
+        self._seconds: float | None = None  # Decided when the shape begins.
         self._since: float | None = None
         self._last = 0.0
         self._start: Reading | None = None
         self._pictures = 0
+        self._is_free = False
 
     def reset(self) -> None:
         """The hand has left."""
@@ -110,26 +144,34 @@ class Hold:
     def wait_for_release(self) -> None:
         self._armed = False
 
-    def update(self, time: float, reading: Reading | None) -> float:
-        """Give the reading while the shape is seen, or None. Returns progress from 0 to 1."""
+    def update(self, time: float, reading: Reading | None, in_view: float = 0.0) -> float:
+        """Give the reading while the shape is seen, or None. Returns progress from 0 to 1.
+
+        In_view is how long the hand has been in the picture, whatever its shape.
+        """
         if reading is None:
             if self._since is None or time - self._last > SHAPE_GAP:
                 self._clear()
                 self._armed = True
                 return 0.0
         else:
+            if self._seconds is None:
+                self._seconds = self._raised if in_view < RAISED_WITHIN else self._in_view
+            must_be_still = self._allowed is not None and not self._is_free
             if self._start is None or (
-                self._allowed is not None and moved(self._start, reading, self._allowed)
+                must_be_still and moved(self._start, reading, self._allowed or (0, 0))
             ):
                 self._since = time
                 self._start = reading
                 self._pictures = 0
             self._last = time
             self._pictures += 1
-        if not self._armed or self._since is None:
+        if not self._armed or self._since is None or self._seconds is None:
             return 0.0
         # A few pictures are needed, so one wrong picture from a slow camera cannot fire.
         progress = min((self._last - self._since) / self._seconds, self._pictures / 3)
+        if progress >= 1 and self._then_free:
+            self._is_free = True
         return min(1.0, progress)
 
 
@@ -150,6 +192,7 @@ class Setup:
     side: Side | None = None
     smallest_hand: float = SMALLEST
     custom: CustomShapes | None = None
+    throw_model: ThrowModel | None = None  # None means the one that comes with the app.
 
 
 @dataclass(frozen=True)
@@ -170,6 +213,7 @@ class _Volume:
     start_y: float
     size: float
     sent: float = 0.0
+    started: bool = False
 
 
 @dataclass
@@ -197,6 +241,9 @@ class Controller:
         self._mode_in_use = mode
         self._enabled = True
         self._last_time: float | None = None
+        self._in_view_since: float | None = None
+        self._last_seen = float("-inf")
+        self._left_at_edge = False
         self._not_before: dict[str, float] = {}
         self._last_swipe: tuple[Gesture, float] | None = None
         self._quiet_until = float("-inf")
@@ -210,10 +257,11 @@ class Controller:
         self._map = setup.gesture_map
         self._main_hand = MainHand(setup.smallest_hand, setup.side)
         self._swipes = SwipeDetector(limits.swipes)
+        self._throws = ThrowDetector(limits.throw_sure, setup.throw_model)
         self._holds = {
-            Gesture.OPEN_PALM: Hold(limits.palm_hold, PALM_DRIFT),
-            Gesture.FIST: Hold(limits.fist_hold, FIST_DRIFT),
-            Gesture.PINCH: Hold(limits.pinch_hold),
+            Gesture.OPEN_PALM: Hold(limits.palm_hold, PALM_DRIFT, limits.palm_hold_in_view),
+            Gesture.FIST: Hold(limits.fist_hold, FIST_DRIFT, limits.fist_hold_in_view),
+            Gesture.PINCH: Hold(limits.pinch_hold, PINCH_DRIFT, then_free=True),
             Gesture.POINT: Hold(limits.point_hold),
         }
         self._custom_hold = Hold(limits.custom_hold, FIST_DRIFT)
@@ -226,6 +274,7 @@ class Controller:
     def _forget_hand(self) -> None:
         self._main_hand.reset()
         self._swipes.reset()
+        self._throws.reset()
         for hold in (*self._holds.values(), self._custom_hold):
             hold.reset()
         self._scores = {shape: Smooth(0.06) for shape in SHAPES}
@@ -244,6 +293,7 @@ class Controller:
         self._forget_hand()
         self._enabled = True
         self._last_time = None
+        self._in_view_since = None
         self._not_before.clear()
         self._last_swipe = None
         self._quiet_until = float("-inf")
@@ -265,6 +315,8 @@ class Controller:
         paused = self._last_time is not None and time - self._last_time > LONGEST_PAUSE
         if paused or mode is not self._mode_in_use:
             self._forget_hand()
+        if mode is not self._mode_in_use:
+            self._in_view_since = None
         self._mode_in_use = mode
         passed = 0.0 if self._last_time is None else time - self._last_time
         self._last_time = time
@@ -276,9 +328,17 @@ class Controller:
         if mode is Mode.OFF:
             return Status(enabled=self._enabled)
 
+        if reading is not None:
+            gone = time - self._last_seen
+            left = gone >= (LEFT_AFTER if self._left_at_edge else REALLY_GONE_AFTER)
+            if self._in_view_since is None or left:
+                self._in_view_since = time
+            self._last_seen = time
+            self._left_at_edge = is_near_edge(reading, aspect)
+        in_view = time - self._in_view_since if self._in_view_since is not None else 0.0
         shape, confidence = self._best_shape(time, reading)
         progress = {
-            gesture: hold.update(time, reading if gesture is shape else None)
+            gesture: hold.update(time, reading if gesture is shape else None, in_view)
             for gesture, hold in self._holds.items()
         }
         custom, custom_sure = self._custom(reading, aspect) if shape is None else (None, 0.0)
@@ -289,7 +349,11 @@ class Controller:
             shown = shape if shape is Gesture.FIST else None
             return Status(False, shown, confidence if shown else 0.0, progress[Gesture.FIST])
 
+        # Two ways to swipe: with an open palm, or by throwing the hand open.
         swipe = self._swipes.update(time, reading)
+        throw = self._throws.update(time, reading, aspect)
+        if throw and not swipe:
+            swipe = Swipe(throw, self._swipes.rest_before(time))
         if swipe:
             return self._after_swipe(time, swipe)
         if progress[Gesture.OPEN_PALM] >= 1:
@@ -337,7 +401,7 @@ class Controller:
         }
         best = max(smooth, key=lambda shape: smooth[shape])
         # The volume should not stop just because the fingers relax a little.
-        if self._volume and reading and reading.still_pinched:
+        if self._volume and self._volume.started and reading and reading.still_pinched:
             return Gesture.PINCH, max(smooth[Gesture.PINCH], self._limits.confidence)
         if smooth[best] < self._limits.confidence:
             return None, smooth[best]
@@ -395,6 +459,11 @@ class Controller:
             return None
         volume = self._volume
         moved = (volume.start_y - height) / volume.size
+        if not volume.started:
+            if abs(moved) < self._limits.volume_starts_at:
+                return None
+            volume.started, volume.start_y = True, height  # Counted from here, without a jump.
+            return None
         wanted = moved * self._limits.volume_per_palm - volume.sent
         if abs(wanted) < VOLUME_STEP:
             return None
