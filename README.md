@@ -22,11 +22,11 @@ Then click **Turn camera on**. The camera is off until you do, and closing the w
 
 | Gesture | Slides | Music |
 |---|---|---|
-| Swipe right or left with an open hand | Next or previous slide | Next or previous track |
-| Open palm, held still for 1 second | Play/pause | Play/pause |
+| Swipe right or left: with an open palm, or by throwing a closed hand open | Next or previous slide | Next or previous track |
+| Open palm, raised and held still for 1.5 seconds | Play/pause | Play/pause |
 | Pinch thumb and index finger, then move up or down | Volume | Volume |
 | Point with the index finger | Laser pointer | Nothing |
-| Fist, held for 1 second | Gestures on or off | Gestures on or off |
+| Fist, raised and held for 1 second | Gestures on or off | Gestures on or off |
 
 You can change what each gesture does under **Settings > Gestures**.
 
@@ -46,7 +46,7 @@ Slide gestures go to the window in front, if it is PowerPoint, LibreOffice, a PD
 
 To practise with slides and music, open [scripts/try_it.html](scripts/try_it.html) in your browser. It works offline.
 
-Tips: use good light, rest your hand for a moment before a swipe, and lower it afterwards. The app follows one hand and ignores others.
+Tips: use good light. Raise your hand for each gesture and lower it afterwards. A hand that stays in the picture must hold a palm or a fist longer, because resting hands often look like a gesture. The app follows one hand and ignores others.
 
 To test your own webcam with simple instructions (about one minute, only numbers are shown):
 
@@ -79,5 +79,7 @@ git config core.hooksPath .githooks
 - Newer versions of MediaPipe send usage reports to Google, so this project uses the last version without them. A test checks this. See [decisions](docs/decisions.md).
 
 ## Credits
+
+Swipes were learned and measured with [IPN HandS](https://github.com/GibranBenitez/IPN-hand/blob/master/README_HandS.md), hand points of 50 people by Gibran Benitez-Garcia, Jesus Olivares-Mercado, Gabriel Sanchez-Perez and Hiroki Takahashi ([paper](https://doi.org/10.3390/app15116321)), under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). `throws.json` was made from it, and the tests contain a few short clips.
 
 Hand tracking uses [MediaPipe](https://github.com/google-ai-edge/mediapipe) and its hand model by Google, under the Apache 2.0 licence. WaveControl's own code is under the [MIT licence](LICENSE).

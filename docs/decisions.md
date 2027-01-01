@@ -125,3 +125,28 @@ While the setup, practice or recording window is open, commands go to a list ins
 ## 28. Text and picture side by side
 
 The first version of the setup was too high for a laptop with 150% text size, and its buttons were hidden. A test now checks that every window fits on a small screen.
+
+## 29. Two ways to swipe: one rule, and one learned detector
+
+The public data showed that most people do not swipe like the developer. They start with a relaxed or closed hand, and open it while they throw it to the side. Fixed limits found only 13% of these throws. So a second detector was learned from the 37 training people: 300 small decision trees that look at the last second of movement.
+
+- **Why trees?** They were clearly better than a simple weighted sum, they are fast, and they can be saved as plain numbers. We read the trees with our own few lines of code, so no saved model can run hidden code.
+- **Why not only the learned detector?** It finds none of the developer's open-hand swipes, because the data has no such swipes. So the open-hand rule stays.
+- **How sure must it be?** 88%. By the rule written beforehand, this is the value that finds the most throws with at most 2 false ones per hour.
+- **What it does not know:** the place and the size of the hand, because they depend on the camera, and the time between two pictures. It did not learn from the developer's recordings either, because those must never leave the laptop.
+
+## 30. An open-hand swipe needs a real open palm
+
+Before, straight fingers were enough. In the natural movement of strangers, fingers were often straight, but the palm rarely faced the camera. Asking for a palm that faces the camera, before and during the swipe, removed about nine in ten false open-hand swipes and cost 2 of the developer's 41.
+
+## 31. Raise your hand for each gesture
+
+Resting hands often look like a fist or an open palm. But hands that were *raised* in this shape nearly always meant it. So a raised fist needs 1 second and a raised palm 1.5 seconds. If the hand was already in the picture in another shape, a palm needs 2.5 seconds and a fist 3. A wrong fist turns everything off, so it gets the most care.
+
+The camera often loses a resting hand for a moment, in the middle of the picture. That does not make it a raised hand. A hand counts as raised again if it disappeared near the edge, or was gone for a full second.
+
+A hand on its way to another gesture often looks pinched. So a pinch must start calmly, and the volume changes only after a clear movement up or down.
+
+Longer holds can feel slow, so the status label says "keep holding" as soon as a gesture is noticed.
+
+Pointing no longer has to go upwards, because many people point at the screen.
