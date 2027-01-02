@@ -60,6 +60,8 @@ What changed because of it:
 
 These are our first fair results for other people. The app was frozen at commit `2fcbd7d`, and the 13 test people of IPN HandS were used once, by the rules in [scoring.md](scoring.md). The app works on recorded hand points here, not on live video.
 
+The history of this project was tidied up once, on 2 January 2027. Some commit messages and documents became shorter, and every commit got a new number, so the numbers on this page and in [scoring.md](scoring.md) were updated. The rules, the app, the results, and the order and dates of all commits stayed the same.
+
 | | Goal | Result |
 |---|---|---|
 | Swipes recognised, with the right direction | 95% | **75%** (95% range 60% to 86%), missed |
